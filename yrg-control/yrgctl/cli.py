@@ -236,6 +236,38 @@ def cmd_dump(args):
     return 0
 
 
+def cmd_watch(args):
+    dev, handle = _open(args)
+    if handle is None:
+        return 2
+    prev = {}
+    start = time.monotonic()
+    print("меняйте поля в панели — изменения появятся здесь (Ctrl+C для выхода)")
+    try:
+        while True:
+            if args.duration and time.monotonic() - start >= args.duration:
+                break
+            for page, index, label, kind in config.PARAMS:
+                reply = _sysex_read(handle, config.request(page, index),
+                                    timeout=0.4, expect=(page, index))
+                if reply is None:
+                    continue
+                key = (page, index)
+                values = list(reply["values"])
+                if key in prev and prev[key] != values:
+                    before = " ".join(f"{v:02X}" for v in prev[key])
+                    after = " ".join(f"{v:02X}" for v in values)
+                    print(f"{time.monotonic() - start:7.1f}  {page:02X}:{index:02X}  "
+                          f"{label:<20} {before} -> {after}", flush=True)
+                prev[key] = values
+            time.sleep(args.interval)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        handle.close()
+    return 0
+
+
 def cmd_params(args):
     for page, index, label, kind in config.PARAMS:
         print(f"{page:02X}:{index:02X}  {label:<22} {kind}")
@@ -578,6 +610,12 @@ def build_parser():
     add_dev(sp)
     sp.add_argument("-o", "--out")
     sp.set_defaults(func=cmd_dump)
+
+    sp = sub.add_parser("watch", help="показывать изменения параметров вживую")
+    add_dev(sp)
+    sp.add_argument("--interval", type=float, default=1.5)
+    sp.add_argument("--duration", type=float, default=0)
+    sp.set_defaults(func=cmd_watch)
 
     sp = sub.add_parser("params", help="показать карту параметров")
     sp.set_defaults(func=cmd_params)
