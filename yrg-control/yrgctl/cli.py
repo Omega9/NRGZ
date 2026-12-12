@@ -3,7 +3,7 @@ import json
 import sys
 import time
 
-from . import aseq, backend, capture, config, midi, profile as profiles
+from . import aseq, backend, capture, config, midi, profile as profiles, usbmon
 
 
 def _open(args):
@@ -276,6 +276,50 @@ def cmd_watch(args):
         pass
     finally:
         handle.close()
+    return 0
+
+
+def cmd_writes(args):
+    records = capture.read_capture(args.file)
+    frames = []
+    current = None
+    for rec in records:
+        if rec["dir"] != "out":
+            continue
+        data = bytes.fromhex(rec["hex"].replace(" ", ""))
+        for off in range(0, len(data) - len(data) % 4, 4):
+            pkt = data[off:off + 4]
+            cin = pkt[0] & 0x0F
+            if cin == 0x4:
+                if current is None:
+                    current = bytearray()
+                current.extend(pkt[1:4])
+            elif cin in (0x5, 0x6, 0x7):
+                count = {0x5: 1, 0x6: 2, 0x7: 3}[cin]
+                if current is None:
+                    current = bytearray()
+                current.extend(pkt[1:1 + count])
+                frames.append((rec["t"], bytes(current)))
+                current = None
+
+    count = 0
+    for t, frame in frames:
+        if not frame.startswith(config.HEADER):
+            continue
+        body = frame[4:-1]
+        if not body:
+            continue
+        cmd = body[0]
+        if cmd == 0x00 and len(body) >= 3:
+            print(f"{t:10.3f}  запись  param {body[1]:02X} = {body[2]:02X}")
+            count += 1
+        elif cmd == 0x00 and len(body) == 2:
+            print(f"{t:10.3f}  применить")
+        elif cmd == 0x10 and len(body) == 3:
+            print(f"{t:10.3f}  чтение   page {body[1]:02X} index {body[2]:02X}")
+        elif cmd == 0x02:
+            print(f"{t:10.3f}  пресет   {' '.join(f'{b:02X}' for b in body[1:])}")
+    print(f"записей: {count}")
     return 0
 
 
@@ -627,6 +671,10 @@ def build_parser():
     sp.add_argument("--interval", type=float, default=1.5)
     sp.add_argument("--duration", type=float, default=0)
     sp.set_defaults(func=cmd_watch)
+
+    sp = sub.add_parser("writes", help="разобрать команды панели из usbmon-дампа")
+    sp.add_argument("file")
+    sp.set_defaults(func=cmd_writes)
 
     sp = sub.add_parser("params", help="показать карту параметров")
     sp.set_defaults(func=cmd_params)

@@ -6,7 +6,7 @@ import struct
 
 LINE_RE = re.compile(
     r"^\s*([0-9a-fA-F]+)\s+(\d+)\s+([CS])\s+([A-Za-z]{2}):(\d+):(\d+):(\d+)"
-    r"\s+(-?\d+)\s+(\d+)(?:\s*=\s*(.*))?$"
+    r"\s+(-?\d+)(?::\d+)?\s+(\d+)(?:\s*=\s*(.*))?$"
 )
 
 DEBUGFS = "/sys/kernel/debug/usb/usbmon"
@@ -21,12 +21,17 @@ def parse_line(line):
     if not m:
         return None
     tag, ts, event, kind, bus, dev, ep, status, length, data = m.groups()
-    if event != "C":
+    if event not in ("C", "S"):
         return None
     payload = b""
     if data:
         try:
-            payload = bytes(int(x, 16) for x in data.split())
+            payload = b""
+            for token in data.split():
+                if len(token) == 8:
+                    payload += bytes.fromhex(token)
+                else:
+                    payload += bytes([int(token, 16)])
         except ValueError:
             return None
     return {
@@ -129,3 +134,29 @@ def read_events(path, bus=None, dev=None, stop=None):
             yield ev
             if stop is not None and stop():
                 return
+
+
+def usb_midi_frames(payloads):
+    """Собрать MIDI-сообщения из USB-MIDI event packets (4 байта на пакет)."""
+    frames = []
+    current = None
+    for payload in payloads:
+        data = bytes(payload)
+        for off in range(0, len(data) - len(data) % 4, 4):
+            pkt = data[off:off + 4]
+            cin = pkt[0] & 0x0F
+            if cin == 0x4:
+                if current is None:
+                    current = bytearray()
+                current.extend(pkt[1:4])
+            elif cin in (0x5, 0x6, 0x7):
+                count = {0x5: 1, 0x6: 2, 0x7: 3}[cin]
+                if current is None:
+                    current = bytearray()
+                current.extend(pkt[1:1 + count])
+                frames.append(bytes(current))
+                current = None
+            elif cin in (0x8, 0x9, 0xA, 0xB, 0xC, 0xD, 0xE):
+                count = 2 if cin in (0xC, 0xD) else 3
+                frames.append(bytes(pkt[1:1 + count]))
+    return frames
