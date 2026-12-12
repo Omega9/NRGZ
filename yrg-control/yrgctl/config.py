@@ -60,7 +60,7 @@ PARAMS = [
     # page, index, label, как подтверждено
     (0x00, 0x01, "preset_number", "value"),      # 0x63 = 99, совпадает с панелью
     (0x00, 0x03, "unidentified_00_03", "raw"),
-    (0x00, 0x12, "unidentified_00_12", "raw"),
+    (0x00, 0x12, "left_handed_mode", "flag"),
     (0x01, 0x00, "unidentified_01_00", "raw"),
     (0x01, 0x01, "unidentified_01_01", "raw"),
     (0x01, 0x02, "volume_guitar", "value"),      # 11 в панели
@@ -75,10 +75,10 @@ PARAMS = [
     (0x03, 0x05, "unidentified_03_05", "raw"),
     (0x04, 0x01, "track_number", "value"),       # 0x4A = 74, панель показывает 75
     (0x04, 0x02, "volume_track", "value"),       # 11 в панели
-    (0x05, 0x00, "unidentified_05_00", "raw"),
+    (0x05, 0x00, "open_tuning", "flag"),
     (0x05, 0x01, "unidentified_05_01", "raw"),
-    (0x05, 0x02, "unidentified_05_02", "raw"),
-    (0x06, 0x00, "unidentified_06_00", "raw"),
+    (0x05, 0x02, "auto_silence_open_strings", "flag"),
+    (0x06, 0x00, "tap_mode", "flag"),
     (0x06, 0x02, "velocity", "value"),           # 0x64 = 100
     (0x07, 0x00, "unidentified_07_00", "raw"),
     (0x07, 0x01, "bend_slide_range", "guess"),   # 2, но может быть transpose
@@ -93,9 +93,9 @@ PARAMS = [
     (0x0A, 0x03, "hammer_predelay", "value"),           # HP, вектор по струнам
     (0x0A, 0x05, "unidentified_0A_05", "raw"),
     (0x0A, 0x06, "hammer_decay", "value"),
-    (0x0A, 0x07, "unidentified_0A_07", "raw"),
-    (0x0A, 0x08, "unidentified_0A_08", "raw"),
-    (0x0A, 0x09, "unidentified_0A_09", "raw"),
+    (0x0A, 0x07, "crossfader_talk", "flag"),
+    (0x0A, 0x08, "hammer_enable", "flag"),
+    (0x0A, 0x09, "open_string_damping", "flag"),
     (0x0A, 0x0A, "string_gain", "value"),        # 9 9 9 9 9 9
 ]
 
