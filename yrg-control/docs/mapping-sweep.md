@@ -2,23 +2,31 @@
 
 Захват: `sudo timeout 900 cat /sys/kernel/debug/usb/usbmon/1u > ~/GIT/NRGZ/captures/sweep2.bin`
 
-Менять по одному, в этом порядке, пауза 2–3 секунды. Один шаг на поле,
-в указанную сторону (если нельзя — в противоположную, пропустить не нужно).
+Числовые поля — менять по одному, в этом порядке, пауза 2–3 секунды,
+один шаг на поле в указанную сторону (на минимуме — вверх).
 
 | № | Поле панели | Куда крутить |
 |---|---|---|
 | 1 | HP — Hammer pre-delay | вниз |
 | 2 | ES — Trigger sensitivity | вниз |
 | 3 | Hd — Hammer On decay | вниз |
-| 4 | od — Open string damping | вниз |
-| 5 | Transpose | вниз |
-| 6 | Velocity table · Guitar | вниз по списку |
-| 7 | Velocity table · Synth | вниз по списку |
-| 8 | Velocity table · MIDI | вниз по списку |
-| 9 | Bend · Sr | вниз |
-| 10 | Bend · br | вниз |
-| 11 | Patch PC (MIDI Patch) | вниз |
-| 12 | Custom Tuning — первая струна | вниз |
+| 4 | Transpose | вниз |
+| 5 | Velocity table · Guitar | вниз по списку |
+| 6 | Velocity table · Synth | вниз по списку |
+| 7 | Velocity table · MIDI | вниз по списку |
+| 8 | Bend · Sr | вниз |
+| 9 | Bend · br | вниз |
+| 10 | Patch PC | вниз |
+| 11 | Custom Tuning — первая струна | вниз |
 
-Чекбоксы (HE, CF, LH, RS, Tap Mode) — отдельным проходом, их состояние
-меняется только переключением.
+## Отдельный проход: флажки
+
+Состояние меняется только переключением. Порядок:
+
+1. od — Open string damping
+2. HE — Hammer Enable
+3. CF — Crossfader Talk
+4. LH — Left Handed Mode
+5. RS — Auto Silence Open Strings
+6. Tap Mode
+7. Open Tuning
