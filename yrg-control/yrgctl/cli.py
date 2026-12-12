@@ -241,6 +241,7 @@ def cmd_watch(args):
     if handle is None:
         return 2
     prev = {}
+    pending = {}
     start = time.monotonic()
     print("меняйте поля в панели — изменения появятся здесь (Ctrl+C для выхода)")
     try:
@@ -254,12 +255,22 @@ def cmd_watch(args):
                     continue
                 key = (page, index)
                 values = list(reply["values"])
-                if key in prev and prev[key] != values:
-                    before = " ".join(f"{v:02X}" for v in prev[key])
-                    after = " ".join(f"{v:02X}" for v in values)
-                    print(f"{time.monotonic() - start:7.1f}  {page:02X}:{index:02X}  "
-                          f"{label:<20} {before} -> {after}", flush=True)
+                old = prev.get(key)
+                if old is not None and len(old) != len(values):
+                    continue
+                if old is not None and old != values:
+                    if pending.get(key) == values:
+                        before = " ".join(f"{v:02X}" for v in old)
+                        after = " ".join(f"{v:02X}" for v in values)
+                        print(f"{time.monotonic() - start:7.1f}  {page:02X}:{index:02X}  "
+                              f"{label:<20} {before} -> {after}", flush=True)
+                        prev[key] = values
+                        pending.pop(key, None)
+                    else:
+                        pending[key] = values
+                    continue
                 prev[key] = values
+                pending.pop(key, None)
             time.sleep(args.interval)
     except KeyboardInterrupt:
         pass
