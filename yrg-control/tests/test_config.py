@@ -14,7 +14,7 @@ class Frames(unittest.TestCase):
                          "F0 00 01 67 10 05 20 F7")
 
     def test_write(self):
-        self.assertEqual(config.write_param(0x02, 0x41).hex(" ").upper(),
+        self.assertEqual(config.write_param(0x00, 0x02, 0x41).hex(" ").upper(),
                          "F0 00 01 67 00 02 41 F7")
 
     def test_apply(self):

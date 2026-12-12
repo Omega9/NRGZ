@@ -160,11 +160,11 @@ def cmd_param_set(args):
     if handle is None:
         return 2
     try:
-        handle.send(config.write_param(args.param, args.value))
+        handle.send(config.write_param(args.page, args.index, args.value))
         reply = _sysex_read(handle, config.apply(), timeout=1.0)
     finally:
         handle.close()
-    print(f"param {args.param:02X} = {args.value:02X}"
+    print(f"page {args.page:02X} index {args.index:02X} = {args.value:02X}"
           + ("" if reply else "  (нет подтверждения)"))
     return 0
 
@@ -647,7 +647,8 @@ def build_parser():
     g.add_argument("index", type=lambda x: int(x, 0))
     g.set_defaults(func=cmd_param_get)
     st = acts.add_parser("set", help="write param/value")
-    st.add_argument("param", type=lambda x: int(x, 0))
+    st.add_argument("page", type=lambda x: int(x, 0))
+    st.add_argument("index", type=lambda x: int(x, 0))
     st.add_argument("value", type=lambda x: int(x, 0))
     st.set_defaults(func=cmd_param_set)
 

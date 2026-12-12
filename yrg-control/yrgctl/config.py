@@ -22,8 +22,9 @@ def request(page, index, extra=()):
     return HEADER + data + b"\xF7"
 
 
-def write_param(param, value):
-    return HEADER + bytes([CMSG_SET, param & 0x7F, value & 0x7F]) + b"\xF7"
+def write_param(page, index, value):
+    return (HEADER + bytes([page & 0x7F, index & 0x7F, value & 0x7F])
+            + b"\xF7")
 
 
 def apply():
@@ -31,7 +32,7 @@ def apply():
 
 
 def select_preset(number):
-    return write_param(0x01, number)
+    return write_param(0x00, 0x01, number)
 
 
 def save_preset(number):
