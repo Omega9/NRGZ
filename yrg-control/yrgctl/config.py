@@ -77,7 +77,7 @@ PARAMS = [
     (0x04, 0x02, "volume_track", "value"),       # 11 в панели
     (0x05, 0x00, "open_tuning", "flag"),
     (0x05, 0x01, "unidentified_05_01", "raw"),
-    (0x05, 0x02, "auto_silence_open_strings", "flag"),
+    (0x05, 0x02, "auto_silence_open_strings", "flag_inverted")  # 0 = включено,
     (0x06, 0x00, "tap_mode", "flag"),
     (0x06, 0x02, "velocity", "value"),           # 0x64 = 100
     (0x07, 0x00, "unidentified_07_00", "raw"),
