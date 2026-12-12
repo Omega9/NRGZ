@@ -1,0 +1,12 @@
+{"t": 1.867, "hex": "90 26 72", "event": {"type": "note_on", "channel": 1, "note": 38, "velocity": 114}}
+{"t": 1.877, "hex": "2b 5c", "event": {"type": "note_on", "channel": 1, "note": 43, "velocity": 92}}
+{"t": 1.917, "hex": "30 5e", "event": {"type": "note_on", "channel": 1, "note": 48, "velocity": 94}}
+{"t": 1.978, "hex": "35 6e", "event": {"type": "note_on", "channel": 1, "note": 53, "velocity": 110}}
+{"t": 2.018, "hex": "80 35 00", "event": {"type": "note_off", "channel": 1, "note": 53, "velocity": 0}}
+{"t": 2.018, "hex": "90 35 7d", "event": {"type": "note_on", "channel": 1, "note": 53, "velocity": 125}}
+{"t": 2.129, "hex": "3e 49", "event": {"type": "note_on", "channel": 1, "note": 62, "velocity": 73}}
+{"t": 3.361, "hex": "80 26 00", "event": {"type": "note_off", "channel": 1, "note": 38, "velocity": 0}}
+{"t": 3.361, "hex": "2b 00", "event": {"type": "note_off", "channel": 1, "note": 43, "velocity": 0}}
+{"t": 3.371, "hex": "30 00", "event": {"type": "note_off", "channel": 1, "note": 48, "velocity": 0}}
+{"t": 3.371, "hex": "35 00", "event": {"type": "note_off", "channel": 1, "note": 53, "velocity": 0}}
+{"t": 3.371, "hex": "3e 00", "event": {"type": "note_off", "channel": 1, "note": 62, "velocity": 0}}

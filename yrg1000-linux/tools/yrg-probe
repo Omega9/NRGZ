@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+OUT="${1:-dumps/$(date +%Y%m%d-%H%M%S)}"
+mkdir -p "$OUT/raw"
+LOG="$OUT/report.txt"
+exec > >(tee -a "$LOG") 2>&1
+
+say() { printf '%s\n' "$*"; }
+
+say "# YRG probe"
+say "date: $(date -Is)"
+say "kernel: $(uname -r)"
+if [[ -r /etc/os-release ]]; then
+    # shellcheck disable=SC1091
+    . /etc/os-release
+    say "distro: ${PRETTY_NAME:-unknown}"
+fi
+say "output: $OUT"
+say
+
+say "## USB devices"
+if ! command -v lsusb >/dev/null 2>&1; then
+    say "lsusb not found: install usbutils and rerun."
+    exit 2
+fi
+lsusb > "$OUT/raw/lsusb.txt"
+cat "$OUT/raw/lsusb.txt"
+say
+
+ids=$(grep -iE 'you ?rock|inspired|yrg' "$OUT/raw/lsusb.txt" || true)
+if [[ -z "$ids" ]]; then
+    say "No device name matched you rock / inspired / yrg."
+    say "Falling back to all USB devices; the descriptor report will show which one has a MIDI interface."
+    ids=$(sed -n 's/^Bus [0-9]* Device [0-9]*: ID \([0-9a-fA-F]\{4\}:[0-9a-fA-F]\{4\}\).*/\1/p' "$OUT/raw/lsusb.txt")
+fi
+
+mapfile -t id_list < <(printf '%s\n' "$ids" | grep -oE '[0-9a-fA-F]{4}:[0-9a-fA-F]{4}' | sort -u)
+
+say
+say "## USB descriptors"
+if [[ ${#id_list[@]} -eq 0 ]]; then
+    say "No USB devices found at all: check the cable and the port."
+fi
+
+for id in "${id_list[@]}"; do
+    f="$OUT/raw/usb-${id/:/_}.txt"
+    lsusb -v -d "$id" > "$f" 2>&1 || true
+    if grep -q "Couldn't open device" "$f"; then
+        say "$id: descriptor read denied (run this script as root to capture full descriptors)"
+    else
+        say "$id: captured -> $f"
+    fi
+done
+say
+
+say "## ALSA"
+if [[ -r /proc/asound/cards ]]; then
+    cp /proc/asound/cards "$OUT/raw/asound-cards.txt"
+    cat "$OUT/raw/asound-cards.txt"
+else
+    say "no /proc/asound/cards"
+fi
+
+if [[ -r /proc/asound/seq/clients ]]; then
+    cp /proc/asound/seq/clients "$OUT/raw/seq-clients.txt"
+fi
+
+for tool in amidi aconnect aplaymidi; do
+    if command -v "$tool" >/dev/null 2>&1; then
+        case "$tool" in
+            amidi) amidi -l > "$OUT/raw/amidi.txt" 2>&1 || true ;;
+            aconnect) aconnect -l > "$OUT/raw/aconnect.txt" 2>&1 || true ;;
+            aplaymidi) aplaymidi -l > "$OUT/raw/aplaymidi.txt" 2>&1 || true ;;
+        esac
+        say "$tool: captured"
+    else
+        say "$tool: not installed (alsa-utils)"
+    fi
+done
+
+if [[ -r "$OUT/raw/aconnect.txt" ]]; then
+    say
+    say "ALSA sequencer ports:"
+    cat "$OUT/raw/aconnect.txt"
+fi
+say
+
+say "## Kernel log"
+if dmesg 2>/dev/null | tail -n 300 > "$OUT/raw/dmesg.txt"; then
+    grep -iE 'usb|midi|snd' "$OUT/raw/dmesg.txt" | tail -n 40 || true
+else
+    say "dmesg not readable without privileges"
+fi
+say
+
+say "## Descriptor report"
+BIN=""
+for cand in build/yrg-inspect "$(command -v yrg-inspect 2>/dev/null || true)"; do
+    if [[ -n "$cand" && -x "$cand" ]]; then
+        BIN=$cand
+        break
+    fi
+done
+
+if [[ -z "$BIN" ]]; then
+    say "yrg-inspect not built. Run: make"
+else
+    found=0
+    for f in "$OUT"/raw/usb-*.txt; do
+        [[ -e "$f" ]] || continue
+        if grep -q "Interface Descriptor:" "$f" 2>/dev/null; then
+            say
+            say "--- $f"
+            "$BIN" "$f" || true
+            found=1
+        fi
+    done
+    if [[ $found -eq 0 ]]; then
+        say "No descriptor dump with an interface section. Rerun as root."
+    fi
+fi
+
+say
+say "Done. Send the whole directory: $OUT"

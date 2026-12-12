@@ -1,0 +1,7 @@
+# Template. Generate the real file with tools/yrg-make-udev VID PID.
+
+# Session-local access to the raw USB node without root (systemd-logind ACL).
+SUBSYSTEM=="usb", ATTR{idVendor}=="1209", ATTR{idProduct}=="0001", TAG+="uaccess"
+
+# Stable rawmidi name, so scripts do not chase a changing midiC?D? number.
+SUBSYSTEM=="sound", KERNEL=="midiC*D*", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="0001", SYMLINK+="YRG-1000-midi", TAG+="uaccess"

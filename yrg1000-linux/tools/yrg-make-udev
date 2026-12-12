@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -lt 2 ]]; then
+    printf 'usage: yrg-make-udev VID PID [NAME]\n' >&2
+    printf 'example: yrg-make-udev 1a86 7523 YRG-1000\n' >&2
+    exit 1
+fi
+
+vid=${1#0x}
+pid=${2#0x}
+name=${3:-YRG-1000}
+
+if ! [[ $vid =~ ^[0-9a-fA-F]{4}$ && $pid =~ ^[0-9a-fA-F]{4}$ ]]; then
+    printf 'VID and PID must be four hex digits\n' >&2
+    exit 1
+fi
+
+vid=${vid,,}
+pid=${pid,,}
+root=$(cd "$(dirname "$0")/.." && pwd)
+mkdir -p "$root/build"
+
+sed -e "s/@VID@/$vid/g" -e "s/@PID@/$pid/g" -e "s/@NAME@/$name/g" \
+    "$root/udev/99-yrg1000.rules.in" > "$root/build/99-$name.rules"
+
+printf 'generated %s\n' "$root/build/99-$name.rules"
+printf 'install with:\n'
+printf '  sudo install -m644 %s /etc/udev/rules.d/99-%s.rules\n' "$root/build/99-$name.rules" "$name"
+printf '  sudo udevadm control --reload && sudo udevadm trigger\n'

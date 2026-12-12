@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PATTERN="${YRG_PATTERN:-you rock|yrg|inspired}"
+LIST=0
+DISCONNECT=0
+DEST=""
+
+usage() {
+    cat <<EOF
+usage: yrg-connect [options]
+
+  -l, --list          show matching ALSA output ports
+  -t, --to C:P        destination client:port (writable input)
+  -n, --name REGEX    device name regex (default: $PATTERN)
+  -d, --disconnect    remove the connection instead of adding it
+  -h, --help          this text
+
+Without --to the first writable client that is not the guitar and not
+"Midi Through" is used.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -l|--list) LIST=1; shift ;;
+        -t|--to) DEST=${2:?--to needs CLIENT:PORT}; shift 2 ;;
+        -n|--name) PATTERN=${2:?--name needs a pattern}; shift 2 ;;
+        -d|--disconnect) DISCONNECT=1; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) printf 'unknown argument: %s\n' "$1" >&2; usage >&2; exit 1 ;;
+    esac
+done
+
+command -v aconnect >/dev/null 2>&1 || { printf 'aconnect not found: install alsa-utils\n' >&2; exit 2; }
+
+ports() {
+    local mode=$1
+    aconnect "-$mode" -l 2>/dev/null | awk -v pat="$PATTERN" '
+        /^client [0-9]+:/ {
+            client = $2
+            sub(":", "", client)
+            name = $0
+            sub(/^client [0-9]+: /, "", name)
+            sub(/ \[.*$/, "", name)
+            gsub(/\047/, "", name)
+            hit = (tolower(name) ~ tolower(pat))
+            next
+        }
+        /^[ \t]+[0-9]+ / && hit {
+            printf "%s:%s\t%s\n", client, $1, name
+        }
+    '
+}
+
+src=$(ports o | head -n 1 || true)
+if [[ $LIST -eq 1 || -z "$src" ]]; then
+    if [[ -z "$src" ]]; then
+        printf 'No ALSA output port matched: %s\n' "$PATTERN" >&2
+        printf 'Connect the guitar and check: aconnect -o -l\n' >&2
+        exit 3
+    fi
+    printf 'source: %s\n' "$src"
+    port=${src%%$'\t'*}
+    printf 'suggested: aconnect %s <dest>\n' "$port"
+    exit 0
+fi
+
+port=${src%%$'\t'*}
+src_client=${port%%:*}
+name=${src#*$'\t'}
+
+if [[ -z "$DEST" ]]; then
+    while IFS=$'\t' read -r cand cname; do
+        [[ -z "$cand" ]] && continue
+        [[ ${cand%%:*} == "$src_client" ]] && continue
+        case "$cname" in Midi\ Through*) continue ;; esac
+        DEST=$cand
+        break
+    done < <(ports i)
+fi
+
+if [[ -z "$DEST" ]]; then
+    printf 'Found %s (%s) but no writable destination.\n' "$name" "$port" >&2
+    printf 'List them with: aconnect -i -l\n' >&2
+    exit 4
+fi
+
+if [[ $DISCONNECT -eq 1 ]]; then
+    aconnect -d "$port" "$DEST"
+    printf 'disconnected %s -> %s\n' "$port" "$DEST"
+else
+    aconnect "$port" "$DEST"
+    printf 'connected %s (%s) -> %s\n' "$name" "$port" "$DEST"
+fi

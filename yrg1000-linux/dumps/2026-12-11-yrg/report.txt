@@ -1,0 +1,64 @@
+# YRG probe
+date: 2026-12-11T06:29:48+05:00
+kernel: 7.3.8-zen1-1-zen
+distro: Arch Linux
+output: dumps/2026-12-11-yrg
+
+## USB devices
+Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 001 Device 002: ID 048d:5702 Integrated Technology Express, Inc. RGB LED Controller
+Bus 001 Device 003: ID 04b3:3025 IBM Corp. NetVista Full Width Keyboard
+Bus 001 Device 004: ID 21f3:1001  iii You Rock Guitar V0.00
+Bus 002 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub
+Bus 003 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 003 Device 002: ID 0763:0192 M-Audio M-Audio Keystation 88es
+Bus 003 Device 003: ID 0a4d:0090 Evolution Electronics, Ltd Keystation 49e Driver
+Bus 003 Device 004: ID 2109:2817 VIA Labs, Inc. USB2.0 Hub             
+Bus 003 Device 005: ID 1a40:0101 Terminus Technology Inc. Hub
+Bus 003 Device 006: ID 30fa:1440 INSTANT USB GAMING MOUSE 
+Bus 003 Device 007: ID 1c75:af90 Arturia MiniFuse 2
+Bus 004 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub
+Bus 004 Device 002: ID 2109:0817 VIA Labs, Inc. USB3.0 Hub             
+
+
+## USB descriptors
+21f3:1001: descriptor read denied (run this script as root to capture full descriptors)
+
+## ALSA
+ 0 [U88es          ]: USB-Audio - USB Keystation 88es
+                      M-Audio USB Keystation 88es at usb-0000:06:00.3-1, full speed
+ 1 [K49e           ]: USB-Audio - Keystation 49e
+                      Evolution Electronics Ltd. Keystation 49e at usb-0000:06:00.3-2, full speed
+ 2 [M2             ]: USB-Audio - MiniFuse 2
+                      ARTURIA MiniFuse 2 at usb-0000:06:00.3-4.2, high speed
+ 3 [V000           ]: USB-Audio - iii You Rock Guitar V0.00
+                      iii You Rock Guitar V0.00 at usb-0000:01:00.0-2, full speed
+amidi: not installed (alsa-utils)
+aconnect: not installed (alsa-utils)
+aplaymidi: not installed (alsa-utils)
+
+## Kernel log
+dmesg not readable without privileges
+
+## Descriptor report
+
+--- dumps/2026-12-11-yrg/raw/usb-21f3_1001.txt
+YRG descriptor report
+  source: dumps/2026-12-11-yrg/raw/usb-21f3_1001.txt
+  usb id: 21f3:1001
+  device class: 0/0/0
+  configurations: 1
+  interfaces: 2
+    #0 alt 0  class 1 sub 1 proto 0  AudioControl  (endpoints 0)
+    #1 alt 0  class 1 sub 3 proto 0  MIDIStreaming  (endpoints 2)
+        ep 0x01 OUT  bulk         maxpacket 16
+        ep 0x82 IN   bulk         maxpacket 8
+
+verdict: CLASS-COMPLIANT MIDI (1 interface)
+  standard Audio/MIDIStreaming over bulk endpoints.
+  The in-kernel snd-usb-audio driver already handles this device.
+  No custom driver or kernel patch is required.
+  Next: install the udev rule for a stable device name and use
+  the ALSA sequencer (aconnect) as usual.
+
+Done. Send the whole directory: dumps/2026-12-11-yrg
