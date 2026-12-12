@@ -27,9 +27,12 @@ class Parsing(unittest.TestCase):
         self.assertEqual(ev["dir"], "in")
         self.assertEqual(ev["ep"], 2)
 
-    def test_submit_ignored(self):
-        self.assertIsNone(usbmon.parse_line(
-            "ffff900000000003 1000002000 S Bo:1:004:1 0 3 = b0 01 00"))
+    def test_submit_line_carries_out_data(self):
+        ev = usbmon.parse_line(
+            "ffff900000000003 1000002000 S Bo:1:004:1 0 3 = b0 01 00")
+        self.assertIsNotNone(ev)
+        self.assertEqual(ev["dir"], "out")
+        self.assertEqual(ev["data"], bytes([0xB0, 0x01, 0x00]))
 
     def test_empty_payload_ignored(self):
         ev = usbmon.parse_line("ffff900000000007 1000006000 C Bo:1:004:1 -32 0")
