@@ -3,7 +3,7 @@ import json
 import sys
 import time
 
-from . import aseq, backend, capture, config, midi, profile as profiles, usbmon
+from . import aseq, backend, capture, config, emulator, midi, profile as profiles, usbmon
 
 
 def _open(args):
@@ -600,6 +600,38 @@ def cmd_panel(args):
     return gui.run(prof)
 
 
+def cmd_emulate(args):
+    presets = None
+    if args.preset_file:
+        presets = emulator.load_presets(args.preset_file, args.preset)
+    state = emulator.DeviceState(presets=presets, current=args.preset,
+                                 count=args.count)
+    out = print
+    handle = None
+    if args.log:
+        handle = open(args.log, "w", encoding="utf-8")
+
+        def out(line):
+            stamp = time.strftime("%H:%M:%S")
+            text = f"{stamp} {line}"
+            print(text, flush=True)
+            handle.write(text + "\n")
+            handle.flush()
+    emu = emulator.Emulator(state, name=args.name, out=out)
+    print(f"виртуальный YRG: seq client {emu.client}, порт {emu.port}, "
+          f"пресет {state.current}")
+    try:
+        emu.run(args.duration)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        emu.close()
+        if handle:
+            handle.close()
+    print(f"запись: {state.writes}, коммитов во флеш: {state.commits}")
+    return 0
+
+
 def build_parser():
     p = argparse.ArgumentParser(
         prog="yrg-control",
@@ -747,6 +779,15 @@ def build_parser():
                     help="ignore records newer than seconds-after-start")
     sp.add_argument("--min-count", type=int, default=1)
     sp.set_defaults(func=cmd_capture_import)
+
+    sp = sub.add_parser("emulate", help="виртуальный YRG-1000 для проверки панели")
+    sp.add_argument("--name", default="iii You Rock Guitar V0.00")
+    sp.add_argument("--preset-file", help="дамп параметров для пресета (dump.json)")
+    sp.add_argument("--preset", type=int, default=1)
+    sp.add_argument("--count", type=int, default=99)
+    sp.add_argument("--log", help="писать лог в файл")
+    sp.add_argument("--duration", type=float, default=0)
+    sp.set_defaults(func=cmd_emulate)
 
     sp = sub.add_parser("panel", help="open the Tk control panel")
     add_dev(sp)
