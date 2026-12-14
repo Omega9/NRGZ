@@ -18,7 +18,7 @@
   `04:02` Volume Track, `06:02` Velocity, `09:00` Pd, `09:01` PS,
   `01:03` Transpose, `01:04/02:04/03:04` velocity-таблицы,
   `0A:00` ES, `0A:03` HP, `0A:06` Hd, `0A:0A` String Gain, `05:20` Custom Tuning.
-- **Захваты**: `captures/raw-bus1.bin`, `raw-vol.bin`, `sweep2.bin`, снимки
+- **Захваты**: `captures/archive/raw-bus1.bin`, `raw-vol.bin`, `sweep2.bin`, снимки
   `dump9.json`, `scan.json`.
 
 ## Что осталось
