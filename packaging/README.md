@@ -85,7 +85,7 @@ attached:
 |---|---|---|
 | `linux` | `ubuntu-22.04` | tests, `linux-x86_64.tar.gz`, updatable AppImage + `.zsync` (verified with `--appimage-updateinformation`), uploaded as artifact `linux` |
 | `windows` | `windows-latest` | Qt 6.8.3 (`win64_msvc2022_64`) via `aqtinstall`, MSVC (`msvc-dev-cmd`) + Ninja/CMake, `windeployqt`, portable `.zip`, artifact `windows` |
-| `macos` | `macos-latest` | Qt 6.12.1 (`clang_64`) via `aqtinstall`, CMake, `macdeployqt`, ad-hoc codesign, `.dmg` (arch suffix from `uname -m`), artifact `macos` |
+| `macos` | `macos-15` | Qt 6.12.1 (`clang_64`) via `aqtinstall`, CMake, `macdeployqt`, ad-hoc codesign, `.dmg` (arch suffix from `uname -m`), artifact `macos` |
 | `arch` | `archlinux:latest` container | `makepkg` package `.pkg.tar.zst`, artifact `arch` |
 | `release` | `ubuntu-22.04`, on `v*` tags | downloads all artifacts and publishes a GitHub Release with them |
 
