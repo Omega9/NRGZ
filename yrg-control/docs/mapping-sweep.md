@@ -102,7 +102,7 @@ Mode и Open Tuning включились. Все семь адресов — ф�
 | Track # | 75 | 0x4A = 74 | 04:01 | отображение = raw + 1 |
 | Velocity | 100 | 0x64 | 06:02 | совпало |
 | Pd / PS | 64 / 32 | 0x40 / 0x20 | 09:00 / 09:01 | совпало |
-| Transpose | 2 | 0x3E = 62 | 01:03 | отображение = raw − 60 |
+| Transpose | 0 | 0x40 = 64 | 01:03 | отображение = raw − 64 |
 | Velocity table · Guitar | 2 Soft | 01 | 01:04 | отображение = raw + 1 |
 | Velocity table · Synth | 3 Medium | 02 | 02:04 | отображение = raw + 1 |
 | Velocity table · MIDI | 3 Medium | 02 | 03:04 | отображение = raw + 1 |

@@ -75,7 +75,7 @@ MIDI-сообщения; `writes <файл>` — разбор usbmon-дампа 
 | Track # | `04:01` | `raw + 1` |
 | Volume Track | `04:02` | как на панели |
 | Velocity | `06:02` | как на панели |
-| Transpose | `01:03` | `raw − 60` |
+| Transpose | `01:03` | `raw − 64` |
 | MIDI Channel | `03:05` | `raw = канал − 1` |
 | Pd / PS | `09:00` / `09:01` | как на панели |
 
