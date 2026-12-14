@@ -15,6 +15,14 @@ from . import aseq, config
 ACK = config.HEADER + bytes([0x7E, 0x00, 0x66, 0xF7])
 SUBSCRIBERS = 254
 
+# handshake, captured from the real panel start-up (captures/start.bin)
+HANDSHAKE_14 = bytes.fromhex("F0 00 01 67 7B 14 77 F7")
+SERIAL = bytes.fromhex(
+    "F0 00 01 67 7C 00 59 52 47 5F 30 30 30 30 35 38 31 32 00 00 00 00 45 F7")
+VERSION = bytes.fromhex("F0 00 01 67 7C 02 00 00 00 08 00 00 00 00 6E F7")
+INFO_16_10 = bytes.fromhex(
+    "F0 00 01 67 7C 03 06 16 02 19 32 4B 42 63 03 06 00 00 00 00 00 00 49 F7")
+
 
 def reply(page, index, values):
     values = bytes(values[:7]).ljust(7, b"\x00")
@@ -83,7 +91,15 @@ class DeviceState:
             return []
         cmd = msg[4] if len(msg) > 4 else None
         if cmd == 0x14 and len(msg) >= 6:
-            return [reply(0x14, msg[5], self.info)]
+            return [HANDSHAKE_14]
+        if cmd == 0x16 and len(msg) >= 6:
+            if msg[5] == 0x11:
+                return [SERIAL]
+            if msg[5] == 0x10:
+                return [INFO_16_10]
+            return [ACK]
+        if cmd == 0x1A:
+            return [VERSION]
         if cmd == 0x10 and len(msg) >= 7:
             page, index = msg[5], msg[6]
             return [reply(page, index, self.read(page, index))]
