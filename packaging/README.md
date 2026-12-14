@@ -84,14 +84,15 @@ attached:
 | Job | Runner | Output |
 |---|---|---|
 | `linux` | `ubuntu-22.04` | tests, `linux-x86_64.tar.gz`, updatable AppImage + `.zsync` (verified with `--appimage-updateinformation`), uploaded as artifact `linux` |
-| `windows` | `windows-latest` | Qt 6.8.3 (`win64_msvc2022_64`) via `aqtinstall`, MSVC 2022 + CMake, `windeployqt`, portable `.zip`, artifact `windows` |
-| `macos` | `macos-latest` | Qt 6.8.3 (`clang_64`) via `aqtinstall`, CMake, `macdeployqt`, ad-hoc codesign, `.dmg` (arch suffix from `uname -m`), artifact `macos` |
+| `windows` | `windows-latest` | Qt 6.12.1 (`win64_msvc2022_64`) via `aqtinstall`, MSVC (`msvc-dev-cmd`) + Ninja/CMake, `windeployqt`, portable `.zip`, artifact `windows` |
+| `macos` | `macos-latest` | Qt 6.12.1 (`clang_64`) via `aqtinstall`, CMake, `macdeployqt`, ad-hoc codesign, `.dmg` (arch suffix from `uname -m`), artifact `macos` |
 | `arch` | `archlinux:latest` container | `makepkg` package `.pkg.tar.zst`, artifact `arch` |
 | `release` | `ubuntu-22.04`, on `v*` tags | downloads all artifacts and publishes a GitHub Release with them |
 
-Qt version `6.8.3` is pinned in the workflow; bump it in both the Windows and
+Qt version `6.12.1` is pinned in the workflow; bump it in both the Windows and
 macOS `aqt install-qt` / `CMAKE_PREFIX_PATH` / `windeployqt` / `macdeployqt`
-lines when updating.
+lines when updating. Qt 6.12 is used because older Qt 6.8 links the removed
+`AGL` framework on macOS 26.
 
 ### MIDI backends
 

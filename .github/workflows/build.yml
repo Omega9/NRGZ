@@ -24,7 +24,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build pkg-config \
-            qt6-base-dev qt6-base-dev-tools qmake6-bin libasound2-dev zsync curl
+            qt6-base-dev qt6-base-dev-tools qmake6-bin libasound2-dev \
+            libgl1-mesa-dev libegl1-mesa-dev zsync curl
       - name: Build Qt panel
         run: |
           cmake -S ui/qt -B ui/qt/build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -89,17 +90,18 @@ jobs:
       - name: Install Qt 6 with aqtinstall
         run: |
           python -m pip install --disable-pip-version-check aqtinstall
-          python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O C:/Qt
+          python -m aqt install-qt windows desktop 6.12.1 win64_msvc2022_64 -O C:/Qt
+      - uses: ilammy/msvc-dev-cmd@v1
       - name: Configure
-        run: cmake -S ui/qt -B build-win -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
+        run: cmake -S ui/qt -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:/Qt/6.12.1/msvc2022_64
       - name: Build
-        run: cmake --build build-win --config Release --parallel 2
+        run: cmake --build build-win --parallel 2
       - name: Deploy Qt runtime and package ZIP
         run: |
           $ErrorActionPreference = "Stop"
           $version = "${{ steps.version.outputs.version }}"
-          $qtBin = "C:/Qt/6.8.3/msvc2022_64/bin"
-          $release = "build-win/Release"
+          $qtBin = "C:/Qt/6.12.1/msvc2022_64/bin"
+          $release = "build-win"
           $exe = "$release/nobody-rocks-guitar-zero.exe"
           if (!(Test-Path $exe)) { throw "Executable not found: $exe" }
           & "$qtBin/windeployqt.exe" --release --compiler-runtime --no-translations $exe
@@ -135,9 +137,9 @@ jobs:
       - name: Install Qt 6 with aqtinstall
         run: |
           python -m pip install --disable-pip-version-check aqtinstall
-          python -m aqt install-qt mac desktop 6.8.3 clang_64 -O "$HOME/Qt"
+          python -m aqt install-qt mac desktop 6.12.1 clang_64 -O "$HOME/Qt"
       - name: Configure
-        run: cmake -S ui/qt -B build-mac -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$HOME/Qt/6.8.3/macos"
+        run: cmake -S ui/qt -B build-mac -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$HOME/Qt/6.12.1/macos"
       - name: Build
         run: cmake --build build-mac --config Release --parallel 2
       - name: Deploy Qt runtime and create DMG
@@ -146,7 +148,7 @@ jobs:
           VERSION="${{ steps.version.outputs.version }}"
           APP="build-mac/nobody-rocks-guitar-zero.app"
           test -d "$APP"
-          "$HOME/Qt/6.8.3/macos/bin/macdeployqt" "$APP" -always-overwrite
+          "$HOME/Qt/6.12.1/macos/bin/macdeployqt" "$APP" -always-overwrite
           codesign --force --deep --sign - "$APP"
           ARCH="$(uname -m)"
           DMG="Nobody-Rocks-Guitar-Zero-${VERSION}-macos-${ARCH}.dmg"
