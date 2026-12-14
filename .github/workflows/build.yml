@@ -90,17 +90,17 @@ jobs:
       - name: Install Qt 6 with aqtinstall
         run: |
           python -m pip install --disable-pip-version-check aqtinstall
-          python -m aqt install-qt windows desktop 6.12.1 win64_msvc2022_64 -O C:/Qt
+          python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O C:/Qt
       - uses: ilammy/msvc-dev-cmd@v1
       - name: Configure
-        run: cmake -S ui/qt -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:/Qt/6.12.1/msvc2022_64
+        run: cmake -S ui/qt -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:/Qt/6.8.3/msvc2022_64
       - name: Build
         run: cmake --build build-win --parallel 2
       - name: Deploy Qt runtime and package ZIP
         run: |
           $ErrorActionPreference = "Stop"
           $version = "${{ steps.version.outputs.version }}"
-          $qtBin = "C:/Qt/6.12.1/msvc2022_64/bin"
+          $qtBin = "C:/Qt/6.8.3/msvc2022_64/bin"
           $release = "build-win"
           $exe = "$release/nobody-rocks-guitar-zero.exe"
           if (!(Test-Path $exe)) { throw "Executable not found: $exe" }
