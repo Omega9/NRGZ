@@ -82,6 +82,28 @@ class State(unittest.TestCase):
         st = self.make()
         self.assertEqual(st.handle(bytes([0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7])), [])
 
+    def test_reset_preset(self):
+        st = self.make()
+        st.handle(config.write_param(0x06, 0x02, 0x61))
+        self.assertEqual(st.read(0x06, 0x02)[0], 0x61)
+        self.assertEqual(st.handle(emulator.RESET_PRESET), [emulator.ACK])
+        self.assertEqual(st.read(0x06, 0x02)[0], 0x64)
+        self.assertEqual(st.read(0x01, 0x02)[0], 0x01)
+        self.assertEqual(st.read(0x04, 0x02)[0], 0x0B)
+
+    def test_reset_does_not_touch_flash(self):
+        st = self.make()
+        st.handle(config.write_param(0x06, 0x02, 0x61))
+        st.handle(emulator.RESET_PRESET)
+        self.assertEqual(st.flash[1][(0x06, 0x02)][0], 0x64)
+
+    def test_reset_all_presets(self):
+        st = self.make()
+        st.handle(emulator.RESET_ALL)
+        self.assertEqual(st.read(0x06, 0x02)[0], 0x64)
+        self.assertEqual(st.flash[1][(0x06, 0x02)][0], 0x64)
+        self.assertEqual(st.flash[2][(0x06, 0x02)][0], 0x64)
+
     def test_save_message_ack(self):
         st = self.make()
         self.assertEqual(st.handle(config.save_preset(1)), [emulator.ACK])
