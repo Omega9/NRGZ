@@ -113,7 +113,7 @@ class PresetLoading(unittest.TestCase):
     def test_load_dump(self):
         path = os.path.join(ROOT, "..", "captures", "preset1-backup.json")
         if not os.path.exists(path):
-            self.skipTest("нет captures/preset1-backup.json")
+            self.skipTest("missing captures/preset1-backup.json")
         presets = emulator.load_presets(path, 5)
         self.assertIn(5, presets)
         self.assertEqual(presets[5][(0x06, 0x02)][0], 0x64)

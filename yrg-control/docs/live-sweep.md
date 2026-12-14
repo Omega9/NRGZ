@@ -1,66 +1,66 @@
-# Прогон live: Transpose, Range/Whammy, Volume, Custom Tuning, неизвестные адреса
+# Live sweep: Transpose, Range/Whammy, Volume, Custom Tuning, unknown addresses
 
-Захват: `captures/live.bin` (usbmon `1u`, ~5 мин), журнал действий —
-`captures/live-journal.txt`, дампы до/после — `captures/live-before.json` и
-`captures/live-after.json`. Все опыты — только в рабочей копии (RAM),
-без Save и без паники; финальный `diff` дампов — **0 расхождений**.
+Capture: `captures/archive/live.bin` (usbmon `1u`, ~5 min), action journal —
+`captures/archive/live-journal.txt`, before/after dumps — `captures/archive/live-before.json` and
+`captures/archive/live-after.json`. All experiments were done only in the working copy (RAM),
+without Save and without panic; the final `diff` of the dumps — **0 differences**.
 
-## Ответы-ошибки `7F`
+## `7F` error responses
 
-Впервые замечены два вида:
+Two kinds were seen for the first time:
 
 ```
-F0 00 01 67 7F 08 6F F7   запись значения вне диапазона (7F, код 08 6F)
-F0 00 01 67 7F 00 67 F7   чтение неподдерживаемого адреса (7F, код 00 67)
+F0 00 01 67 7F 08 6F F7   write of an out-of-range value (7F, code 08 6F)
+F0 00 01 67 7F 00 67 F7   read of an unsupported address (7F, code 00 67)
 ```
 
-После `7F 08` устройство всё равно шлёт `7E 00 66 F7` на `00 10`, но
-значение не меняется.
+After `7F 08` the device still sends `7E 00 66 F7` for `00 10`, but
+the value does not change.
 
 ## Transpose `01:03`
 
-Записаны `3C`, `3D`, `3E` и возврат `40`; чтение после каждой — то же
-значение. Ошибок нет.
+Wrote `3C`, `3D`, `3E` and returned `40`; reading after each — the same
+value. No errors.
 
-Панель при raw `0x3C` (60) показывает **−4** (скриншот после Reset), при
-raw `0x40` (64) — 0. Значит, отображение: **`панель = raw − 64`**, а не
-`raw − 60`. Формула в `mapping-sweep.md` и `usage.md` исправлена.
+At raw `0x3C` (60) the panel shows **−4** (screenshot after Reset), at
+raw `0x40` (64) — 0. So the display is: **`panel = raw − 64`**, not
+`raw − 60`. The formula in `mapping-sweep.md` and `usage.md` has been fixed.
 
 ## Range / Whammy `07:01`, `07:02`
 
-| Адрес | Запись | Ответ | Чтение |
+| Address | Write | Response | Read |
 |---|---|---|---|
-| `07:01` | `00` | `7F 08` | осталось `02` |
+| `07:01` | `00` | `7F 08` | remained `02` |
 | `07:01` | `0C` (12) | `7E 00 66` | `0C` |
-| `07:01` | `02` (возврат) | `7E 00 66` | `02` |
-| `07:02` | `00` | `7F 08` | осталось `02` |
+| `07:01` | `02` (return) | `7E 00 66` | `02` |
+| `07:02` | `00` | `7F 08` | remained `02` |
 | `07:02` | `02` | `7E 00 66` | `02` |
 
-Минимум у обоих — 2; значения ниже отвергаются с `7F 08`.
+The minimum for both is 2; values below are rejected with `7F 08`.
 
 ## Global Volume `00:02`
 
-Чтение `10 00 02` отвечает `7F 00 67 F7` — адрес не читается (write-only).
-Запись и эхо CC7 проверялись ранее.
+Reading `10 00 02` gets `7F 00 67 F7` — the address is not readable (write-only).
+Writing and the CC7 echo were checked earlier.
 
 ## Custom Tuning `05:20`
 
-Читается по суб-индексам, ответ длинный (не 7 байт):
+Read by sub-indexes; the response is long (not 7 bytes):
 
 ```
-F0 00 01 67 7B 05 20 01 01 <sub> <6 байт строя> 00 00 00 00 00 00 <chk> F7
+F0 00 01 67 7B 05 20 01 01 <sub> <6 bytes of tuning> 00 00 00 00 00 00 <chk> F7
 ```
 
-| sub | Строй (raw) | Полутоны |
+| sub | Tuning (raw) | Semitones |
 |---|---|---|
 | `00` | `28 2E 33 38 3C 40` | 40 46 51 56 60 64 |
 | `01`–`08` | `28 2D 32 37 3B 40` | 40 45 50 55 59 64 |
 
-`sub 00` — текущий строй; остальные совпадают со стандартным.
+`sub 00` — current tuning; the rest match the standard one.
 
-## Неизвестные адреса (только чтение)
+## Unknown addresses (read only)
 
-| Адрес | Значение |
+| Address | Value |
 |---|---|
 | `00:03` | `01 03 00 09 00 00 00` |
 | `01:00` | `01` |
@@ -69,5 +69,5 @@ F0 00 01 67 7B 05 20 01 01 <sub> <6 байт строя> 00 00 00 00 00 00 <chk>
 | `0A:02` | `01 01 01 01 01 01` |
 | `0A:05` | `04` |
 
-`0A:01` и `0A:02` — пострунные векторы (как String Gain/HP), назначение
-пока не сопоставлено с полями панели.
+`0A:01` and `0A:02` are per-string vectors (like String Gain/HP); their purpose
+has not yet been matched to panel fields.

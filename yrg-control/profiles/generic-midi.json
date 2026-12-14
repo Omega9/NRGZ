@@ -2,7 +2,7 @@
   "name": "Generic MIDI controls",
   "device": {"match": "you rock"},
   "channel": 1,
-  "notes": "Стандартные GM-контроллеры. Реакция YRG-1000 не подтверждена, пока протокол вендорского приложения не снят.",
+  "notes": "Standard GM controllers. YRG-1000 response is not confirmed until the vendor application protocol is captured.",
   "parameters": [
     {"id": "volume", "label": "Volume (CC7)", "type": "cc", "cc": 7, "min": 0, "max": 127, "default": 100},
     {"id": "pan", "label": "Pan (CC10)", "type": "cc", "cc": 10, "min": 0, "max": 127, "default": 64},

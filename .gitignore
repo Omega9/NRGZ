@@ -1,11 +1,22 @@
 # MEGA Sync
-# .megaignore — служебный список исключений, который MEGA кладёт в корень
-# синхронизируемой папки (в ~/GIT такой файл уже есть).
+# .megaignore — the service exclusion list that MEGA places in the root of the
+# synchronized folder.
 .megaignore
-# Служебный каталог/файл клиента MEGA, если синхронизация создаст его внутри.
+# The MEGA client's service directory/file, if synchronization creates it inside.
 .megasync
 *.megasync
 
 # Python
 __pycache__/
 *.pyc
+
+# CMake build
+ui/qt/build/
+
+# Arch packaging
+packaging/arch/src/
+packaging/arch/pkg/
+packaging/arch/*.pkg.tar.zst
+
+# Release artifacts
+dist/

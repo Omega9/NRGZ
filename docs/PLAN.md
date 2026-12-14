@@ -1,56 +1,58 @@
-# План работ
+# Work Plan
 
-Состояние на 2026-12-12: протокол вскрыт и проверен, карта параметров полная
-(все поля панели имеют адреса), инструмент `yrg-control` работает.
+State as of 2026-12-12: protocol recovered and verified, parameter map complete
+(all panel fields have addresses), the `yrg-control` tool works.
 
-## Этап 0. После перезагрузки
+## Stage 0. After reboot
 
-- Значения в памяти сбросятся, сохранённые пресеты останутся как были.
-- Снять базовый дамп: `./yrg-control dump -o baseline.json`.
-- Сверить, что все адреса карты отвечают и значения соответствуют пресету 99.
-- Панель под Wine: «Show MIDI Config» → заголовок `[Connected]`.
-- Устройство получит новый номер (`dev 004/005/006`), это нормально: поиск
-  идёт по VID:PID `21f3:1001`, захваты писать сразу в `captures/`.
+- Values in memory will reset, stored presets will remain as they were.
+- Take a baseline dump: `./yrg-control dump -o baseline.json`.
+- Verify that all map addresses respond and values match preset 99.
+- Panel under Wine: "Show MIDI Config" → header `[Connected]`.
+- The device will get a new number (`dev 004/005/006`), this is normal: lookup
+  is by VID:PID `21f3:1001`, write captures straight to `captures/`.
 
-## Этап 1. Библиотека конфигурации
+## Stage 1. Configuration library
 
-- `yrgctl/config.py`: карта адресов, типы `value`, `flag`, `flag_inverted`,
-  `raw`; смещения отображения (Track/Patch/velocity-таблицы/ES: `+1`,
+- `yrgctl/config.py`: address map, types `value`, `flag`, `flag_inverted`,
+  `raw`; display offsets (Track/Patch/velocity tables/ES: `+1`,
   Transpose: `−60`).
-- Добавить преобразования raw ↔ display и границы min/max по полям.
-- Тесты на преобразования и на кадры чтения/записи.
+- Add raw ↔ display conversions and min/max bounds per field.
+- Tests for conversions and for read/write frames.
 
-## Этап 2. GUI-редактор (главная цель)
+## Stage 2. GUI editor (main goal)
 
-- Tk, без внешних пакетов; блоки как в панели: Preset, Volume, Bend,
+- Tk, no external packages; blocks as in the panel: Preset, Volume, Bend,
   Velocity Tables, Modulation, Hammer, Global Settings, Performance,
   String Gain, Custom Tuning, MIDI, od/Transpose.
-- Чтение при старте, запись по изменению полем (`page/index/value`),
-  кнопка Refresh, индикатор подключения и ошибок.
-- `Save Preset` — отдельной кнопкой с подтверждением, по умолчанию выключен.
-- Флаги с `flag_inverted` (RS) показывать с учётом инверсии.
+- Read on start, write on field change (`page/index/value`),
+  Refresh button, connection and error indicator.
+- `Save Preset` — as a separate button with confirmation, off by default.
+- Flags with `flag_inverted` (RS) are shown with inversion in mind.
 
-## Этап 3. Пресеты
+*(Note: the current UI is the Qt Widgets panel in `ui/qt/`.)*
 
-- Снять текущий пресет в JSON (все поля карты).
-- Проверить `preset-store` на одном экспериментальном пресете: сначала
-  бэкап, потом запись, потом обратное восстановление.
-- Сделать массовый дамп 99 пресетов в файл.
+## Stage 3. Presets
 
-## Этап 4. Остатки протокола
+- Capture the current preset to JSON (all map fields).
+- Verify `preset-store` on one experimental preset: first back-up, then
+  write, then restore back.
+- Produce a bulk dump of 99 presets to a file.
 
-- 13 неопознанных адресов: `00:03`, `01:00`, `01:01`, `02:00`, `02:01`,
+## Stage 4. Protocol leftovers
+
+- 13 unidentified addresses: `00:03`, `01:00`, `01:01`, `02:00`, `02:01`,
   `03:05`, `05:01`, `07:00`, `08:00`, `08:01`, `0A:01`, `0A:02`, `0A:05`.
-  Часть из них — служебные (счётчики/версии), проверить по поведению.
-- Уточнить диапазоны значений и шаг для каждого поля.
-- Бинарный usbmon `1u`: реализован, на живом ядре не проверялся.
+  Some of them are service fields (counters/versions), verify by behavior.
+- Refine value ranges and step for each field.
+- Binary usbmon `1u`: implemented, not tested on a live kernel.
 
-## Этап 5. Упаковка
+## Stage 5. Packaging
 
-- README с быстрым стартом, udev-правила, проверка на чистой системе.
-- Прогон тестов `yrg-control` (48) и `yrg1000-linux` (5).
+- README with quick start, udev rules, check on a clean system.
+- Run tests `yrg-control` (48) and `yrg1000-linux` (5).
 
-## Критерий готовности редактора
+## Editor readiness criterion
 
-Читает все поля карты, меняет любое числовое поле и флаг, изменения видны в
-панели после «Get Preset», `Save Preset` не трогается без явного подтверждения.
+Reads all map fields, changes any numeric field and flag, changes are visible in
+the panel after "Get Preset", `Save Preset` is not touched without explicit confirmation.

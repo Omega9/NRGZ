@@ -165,7 +165,7 @@ def cmd_param_set(args):
     finally:
         handle.close()
     print(f"page {args.page:02X} index {args.index:02X} = {args.value:02X}"
-          + ("" if reply else "  (нет подтверждения)"))
+          + ("" if reply else "  (no confirmation)"))
     return 0
 
 
@@ -178,7 +178,7 @@ def cmd_preset_store(args):
         reply = _sysex_read(handle, config.apply(), timeout=1.0)
     finally:
         handle.close()
-    print(f"preset {args.number} saved" + ("" if reply else "  (нет подтверждения)"))
+    print(f"preset {args.number} saved" + ("" if reply else "  (no confirmation)"))
     return 0
 
 
@@ -191,7 +191,7 @@ def cmd_preset_recall(args):
         reply = _sysex_read(handle, config.apply(), timeout=1.0)
     finally:
         handle.close()
-    print(f"preset {args.number} selected" + ("" if reply else "  (нет подтверждения)"))
+    print(f"preset {args.number} selected" + ("" if reply else "  (no confirmation)"))
     return 0
 
 
@@ -205,7 +205,7 @@ def cmd_dump(args):
             reply = _sysex_read(handle, config.request(page, index), timeout=0.8,
                                    expect=(page, index))
             if reply is None:
-                print(f"{page:02X}:{index:02X}  {label:<20} нет ответа")
+                print(f"{page:02X}:{index:02X}  {label:<20} no response")
                 continue
             rows[(page, index)] = reply["values"]
             print(f"{page:02X}:{index:02X}  {label:<20} "
@@ -220,7 +220,7 @@ def cmd_dump(args):
                   f"{' '.join(f'{v:02X}' for v in reply['values'])}")
     finally:
         handle.close()
-    print("\nпространство записи (00 <param> <value> F7):")
+    print("\nwrite space (00 <param> <value> F7):")
     for param, label in config.WRITE_PARAMS:
         print(f"  {param:02X}  {label}")
     if args.out:
@@ -243,7 +243,7 @@ def cmd_watch(args):
     prev = {}
     pending = {}
     start = time.monotonic()
-    print("меняйте поля в панели — изменения появятся здесь (Ctrl+C для выхода)")
+    print("adjust fields on the panel - changes appear here (Ctrl+C to exit)")
     try:
         while True:
             if args.duration and time.monotonic() - start >= args.duration:
@@ -311,22 +311,22 @@ def cmd_writes(args):
             continue
         cmd = body[0]
         if cmd == 0x00 and len(body) >= 3:
-            print(f"{t:10.3f}  запись  param {body[1]:02X} = {body[2]:02X}")
+            print(f"{t:10.3f}  write  param {body[1]:02X} = {body[2]:02X}")
             count += 1
         elif cmd == 0x00 and len(body) == 2:
-            print(f"{t:10.3f}  применить")
+            print(f"{t:10.3f}  apply")
         elif cmd == 0x10 and len(body) == 3:
-            print(f"{t:10.3f}  чтение   page {body[1]:02X} index {body[2]:02X}")
+            print(f"{t:10.3f}  read   page {body[1]:02X} index {body[2]:02X}")
         elif cmd == 0x02:
-            print(f"{t:10.3f}  пресет   {' '.join(f'{b:02X}' for b in body[1:])}")
-    print(f"записей: {count}")
+            print(f"{t:10.3f}  preset   {' '.join(f'{b:02X}' for b in body[1:])}")
+    print(f"writes: {count}")
     return 0
 
 
 def cmd_params(args):
     for page, index, label, kind in config.PARAMS:
         print(f"{page:02X}:{index:02X}  {label:<22} {kind}")
-    print("\nпространство записи (00 <param> <value> F7):")
+    print("\nwrite space (00 <param> <value> F7):")
     for param, label in config.WRITE_PARAMS:
         print(f"{param:02X}    {label}")
     return 0
@@ -354,7 +354,7 @@ def cmd_diff(args):
         label = labels.get(key, "?")
         fmt = lambda v: "-" if v is None else " ".join(f"{x:02X}" for x in v)
         print(f"{page:02X}:{index:02X}  {label:<20} {fmt(old)}  ->  {fmt(new)}")
-    print(f"изменений: {changed}")
+    print(f"changes: {changed}")
     return 0
 
 
@@ -581,7 +581,7 @@ def cmd_capture_import(args):
           f"program {stats['program']}, notes {stats['note_events']}, "
           f"{stats['seconds']} s")
     print(f"parameters {len(prof['parameters'])}, actions {len(prof['actions'])}")
-    print("\nпространство записи (00 <param> <value> F7):")
+    print("\nwrite space (00 <param> <value> F7):")
     for param, label in config.WRITE_PARAMS:
         print(f"  {param:02X}  {label}")
     if args.out:
@@ -618,8 +618,8 @@ def cmd_emulate(args):
             handle.write(text + "\n")
             handle.flush()
     emu = emulator.Emulator(state, name=args.name, out=out)
-    print(f"виртуальный YRG: seq client {emu.client}, порт {emu.port}, "
-          f"пресет {state.current}")
+    print(f"virtual YRG: seq client {emu.client}, port {emu.port}, "
+          f"preset {state.current}")
     try:
         emu.run(args.duration)
     except KeyboardInterrupt:
@@ -628,7 +628,7 @@ def cmd_emulate(args):
         emu.close()
         if handle:
             handle.close()
-    print(f"запись: {state.writes}, коммитов во флеш: {state.commits}")
+    print(f"writes: {state.writes}, flash commits: {state.commits}")
     return 0
 
 
@@ -699,20 +699,20 @@ def build_parser():
     sp.add_argument("-o", "--out")
     sp.set_defaults(func=cmd_dump)
 
-    sp = sub.add_parser("watch", help="показывать изменения параметров вживую")
+    sp = sub.add_parser("watch", help="show parameter changes live")
     add_dev(sp)
     sp.add_argument("--interval", type=float, default=1.5)
     sp.add_argument("--duration", type=float, default=0)
     sp.set_defaults(func=cmd_watch)
 
-    sp = sub.add_parser("writes", help="разобрать команды панели из usbmon-дампа")
+    sp = sub.add_parser("writes", help="decode panel commands from a usbmon dump")
     sp.add_argument("file")
     sp.set_defaults(func=cmd_writes)
 
-    sp = sub.add_parser("params", help="показать карту параметров")
+    sp = sub.add_parser("params", help="show the parameter map")
     sp.set_defaults(func=cmd_params)
 
-    sp = sub.add_parser("diff", help="сравнить два дампа параметров")
+    sp = sub.add_parser("diff", help="compare two parameter dumps")
     sp.add_argument("before")
     sp.add_argument("after")
     sp.set_defaults(func=cmd_diff)
@@ -780,12 +780,12 @@ def build_parser():
     sp.add_argument("--min-count", type=int, default=1)
     sp.set_defaults(func=cmd_capture_import)
 
-    sp = sub.add_parser("emulate", help="виртуальный YRG-1000 для проверки панели")
+    sp = sub.add_parser("emulate", help="virtual YRG-1000 for testing the panel")
     sp.add_argument("--name", default="iii You Rock Guitar V0.00")
-    sp.add_argument("--preset-file", help="дамп параметров для пресета (dump.json)")
+    sp.add_argument("--preset-file", help="parameter dump to use as a preset (dump.json)")
     sp.add_argument("--preset", type=int, default=1)
     sp.add_argument("--count", type=int, default=99)
-    sp.add_argument("--log", help="писать лог в файл")
+    sp.add_argument("--log", help="write a log to a file")
     sp.add_argument("--duration", type=float, default=0)
     sp.set_defaults(func=cmd_emulate)
 

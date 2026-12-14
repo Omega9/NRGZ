@@ -57,40 +57,40 @@ def parse(message):
 
 
 PARAMS = [
-    # page, index, label, как подтверждено
-    (0x00, 0x01, "preset_number", "value"),      # 0x63 = 99, совпадает с панелью
+    # page, index, label, as confirmed
+    (0x00, 0x01, "preset_number", "value"),      # 0x63 = 99, matches the panel
     (0x00, 0x03, "unidentified_00_03", "raw"),
     (0x00, 0x12, "left_handed_mode", "flag"),
     (0x01, 0x00, "unidentified_01_00", "raw"),
     (0x01, 0x01, "unidentified_01_01", "raw"),
-    (0x01, 0x02, "volume_guitar", "value"),      # 11 в панели
+    (0x01, 0x02, "volume_guitar", "value"),      # 11 on the panel
     (0x01, 0x03, "transpose", "value"),
     (0x01, 0x04, "velocity_table_guitar", "value"),
     (0x02, 0x00, "unidentified_02_00", "raw"),
     (0x02, 0x01, "unidentified_02_01", "raw"),
-    (0x02, 0x02, "volume_synth", "value"),       # 5 в панели
+    (0x02, 0x02, "volume_synth", "value"),       # 5 on the panel
     (0x02, 0x04, "velocity_table_synth", "value"),
-    (0x03, 0x01, "patch_number", "guess"),       # 0x62 = 98, панель показывает 99
+    (0x03, 0x01, "patch_number", "guess"),       # 0x62 = 98, panel shows 99
     (0x03, 0x04, "velocity_table_midi", "value"),
-    (0x03, 0x05, "midi_channel", "value"),  # 0..0x13 = канал 1..20,
-    (0x04, 0x01, "track_number", "value"),       # 0x4A = 74, панель показывает 75
-    (0x04, 0x02, "volume_track", "value"),       # 11 в панели
+    (0x03, 0x05, "midi_channel", "value"),  # 0..0x13 = channel 1..20,
+    (0x04, 0x01, "track_number", "value"),       # 0x4A = 74, panel shows 75
+    (0x04, 0x02, "volume_track", "value"),       # 11 on the panel
     (0x05, 0x00, "open_tuning", "flag"),
     (0x05, 0x01, "unidentified_05_01", "raw"),
-    (0x05, 0x02, "auto_silence_open_strings", "flag_inverted"),  # 0 = включено
+    (0x05, 0x02, "auto_silence_open_strings", "flag_inverted"),  # 0 = enabled
     (0x06, 0x00, "tap_mode", "flag"),
     (0x06, 0x02, "velocity", "value"),           # 0x64 = 100
     (0x07, 0x00, "unidentified_07_00", "raw"),
-    (0x07, 0x01, "bend_slide_range", "guess"),   # 2, но может быть transpose
+    (0x07, 0x01, "bend_slide_range", "guess"),   # 2, but may be transpose
     (0x07, 0x02, "bend_whammy_range", "guess"),  # 2
     (0x08, 0x00, "unidentified_08_00", "raw"),
     (0x08, 0x01, "unidentified_08_01", "raw"),
     (0x09, 0x00, "modulation_depth", "value"),   # 0x40 = 64
     (0x09, 0x01, "modulation_speed", "value"),   # 0x20 = 32
-    (0x0A, 0x00, "trigger_sensitivity", "value"),       # ES, шаг 05
+    (0x0A, 0x00, "trigger_sensitivity", "value"),       # ES, step 05
     (0x0A, 0x01, "unidentified_0A_01", "raw"),
     (0x0A, 0x02, "unidentified_0A_02", "raw"),
-    (0x0A, 0x03, "hammer_predelay", "value"),           # HP, вектор по струнам
+    (0x0A, 0x03, "hammer_predelay", "value"),           # HP, per-string vector
     (0x0A, 0x05, "unidentified_0A_05", "raw"),
     (0x0A, 0x06, "hammer_decay", "value"),
     (0x0A, 0x07, "crossfader_talk", "flag"),

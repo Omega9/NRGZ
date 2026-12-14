@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Nobody Rocks Guitar Zero
+Comment=Control panel for the You Rock Guitar YRG-1000
+Exec=nobody-rocks-guitar-zero
+Icon=nobody-rocks-guitar-zero
+Terminal=false
+Categories=AudioVideo;Audio;Midi;
+Keywords=guitar;midi;yrg;you rock guitar;
+StartupNotify=true

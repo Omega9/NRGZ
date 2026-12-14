@@ -19,7 +19,7 @@ SUBSCRIBERS = 254
 HANDSHAKE_14 = bytes.fromhex("F0 00 01 67 7B 14 77 F7")
 SERIAL = bytes.fromhex(
     "F0 00 01 67 7C 00 59 52 47 5F 30 30 30 30 35 38 31 32 00 00 00 00 45 F7")
-VERSION = bytes.fromhex("F0 00 01 67 7C 02 00 00 00 08 00 00 00 00 6E F7")
+VERSION = bytes.fromhex("F0 00 01 67 7C 02 01 03 09 08 00 00 00 7B F7")
 INFO_16_10 = bytes.fromhex(
     "F0 00 01 67 7C 03 06 16 02 19 32 4B 42 63 03 06 00 00 00 00 00 00 49 F7")
 
@@ -290,7 +290,7 @@ def describe(data):
         except config.ConfigError as e:
             return f"sysEx? {e}"
         if parsed["kind"] == "reply":
-            return (f"ответ {parsed['page']:02X}:{parsed['index']:02X} = "
+            return (f"reply {parsed['page']:02X}:{parsed['index']:02X} = "
                     + " ".join("%02X" % v for v in parsed["values"]))
         return f"sysEx cmd {parsed.get('cmd')}"
     return "midi"

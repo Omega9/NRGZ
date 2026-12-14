@@ -1,51 +1,54 @@
 # yrg1000-linux
 
-Открытый набор для You Rock Guitar YRG-1000 Gen 1 под Linux: диагностика USB,
-стабильные имена устройств, помощник подключения к ALSA и шаблон udev-правила.
-Лицензия — MIT, код только собственный.
+An open toolkit for the You Rock Guitar YRG-1000 Gen 1 on Linux: USB
+diagnostics, stable device names, an ALSA connection helper and a udev rule
+template. Licensed under MIT; all code is original.
 
-## Честно о статусе
+[Russian version](README.ru.md)
 
-Физического устройства у автора набора нет, поэтому **ничего не проверено на
-реальном YRG-1000**. Что известно из публичных источников и спецификации USB MIDI:
+## Honest status
 
-- гитара заявляется как MIDI-контроллер с USB-выходом, работает с DAW без
-  отдельной установки драйвера на macOS;
-- USB MIDI Class (Audio Class 1, subclass 3) обслуживается штатным модулем ядра
-  `snd-usb-audio` (`sound/usb/midi.c`), отдельный драйвер для class-compliant
-  устройства не нужен в принципе.
+The author of this toolkit does not have the physical device, so **nothing has
+been tested on a real YRG-1000**. What is known from public sources and the
+USB MIDI specification:
 
-Точный VID/PID Gen 1, набор интерфейсов и наличие вендорского интерфейса
-публично не подтверждены. В репозитории **нет** выдуманных VID/PID, имён портов
-или SysEx-команд: все они берутся из дампа вашего устройства.
+- the guitar is advertised as a MIDI controller with a USB output and works
+  with a DAW on macOS without installing a separate driver;
+- USB MIDI Class (Audio Class 1, subclass 3) is handled by the stock kernel
+  module `snd-usb-audio` (`sound/usb/midi.c`); a separate driver for a
+  class-compliant device is not needed in principle.
 
-## Быстрый старт
+The exact Gen 1 VID/PID, interface set and presence of a vendor interface are
+not publicly confirmed. This repository contains **no** invented VID/PIDs,
+port names or SysEx commands: everything is taken from a dump of your device.
+
+## Quick start
 
 ```sh
-make                 # соберёт build/yrg-inspect
-./tools/yrg-probe    # соберёт дампы и выдаст вердикт
+make                 # builds build/yrg-inspect
+./tools/yrg-probe    # collects dumps and prints a verdict
 ```
 
-`yrg-probe` создаёт каталог `dumps/<дата-время>/` и складывает туда `lsusb`,
-`lsusb -v`, `/proc/asound`, `aconnect`, `amidi`, `dmesg`, после чего прогоняет
-`yrg-inspect`. Полные дескрипторы читаются только от root:
+`yrg-probe` creates `dumps/<date-time>/` and stores `lsusb`, `lsusb -v`,
+`/proc/asound`, `aconnect`, `amidi` and `dmesg` there, then runs
+`yrg-inspect`. Full descriptors can only be read as root:
 
 ```sh
 sudo ./tools/yrg-probe
 ```
 
-Пришлите каталог дампа целиком — по нему закрываются все неизвестные.
+Send the whole dump directory — it resolves all remaining unknowns.
 
-## Как читать вердикт
+## How to read the verdict
 
-| Вердикт | Код | Что делать |
+| Verdict | Code | What to do |
 |---|---|---|
-| `CLASS-COMPLIANT MIDI` | 0 | Драйвер не нужен. Устройство уже работает через `snd-usb-audio`, дальше только udev-правило и `aconnect` |
-| `VENDOR-SPECIFIC INTERFACE PRESENT` | 2 | MIDI работает, но есть вендорский интерфейс. Только в этом случае оправдан userspace-слой на libusb |
-| `MIDIStreaming WITHOUT BULK ENDPOINTS` | 4 | Кандидат на quirk к `snd-usb-audio`, а не на отдельный драйвер |
-| `NO MIDI INTERFACE FOUND` | 3 | Устройство не в MIDI-режиме, нет кабеля или дамп снят без прав |
+| `CLASS-COMPLIANT MIDI` | 0 | No driver is needed. The device already works through `snd-usb-audio`; only the udev rule and `aconnect` remain |
+| `VENDOR-SPECIFIC INTERFACE PRESENT` | 2 | MIDI works, but a vendor interface exists. Only in this case is a userspace layer on libusb justified |
+| `MIDIStreaming WITHOUT BULK ENDPOINTS` | 4 | A candidate for a `snd-usb-audio` quirk, not for a separate driver |
+| `NO MIDI INTERFACE FOUND` | 3 | The device is not in MIDI mode, the cable is missing, or the dump was taken without privileges |
 
-## Стабильное имя устройства
+## Stable device name
 
 ```sh
 ./tools/yrg-make-udev <VID> <PID> YRG-1000
@@ -53,48 +56,49 @@ sudo install -m644 build/99-YRG-1000.rules /etc/udev/rules.d/
 sudo udevadm control --reload && sudo udevadm trigger
 ```
 
-После этого появляется `/dev/YRG-1000-midi`, а доступ к узлу открывается
-сеансовому пользователю через `TAG+="uaccess"` (ACL от systemd-logind), без
-добавления в группу `audio`.
+After that `/dev/YRG-1000-midi` appears, and access to the node is granted to
+the logged-in user via `TAG+="uaccess"` (systemd-logind ACL), without adding
+the user to the `audio` group.
 
-## Подключение к синтезатору или DAW
+## Connecting to a synthesizer or DAW
 
 ```sh
-./tools/yrg-connect --list          # какие порты нашлись
-./tools/yrg-connect --to 128:0      # подключить к первому порту клиента 128
-./tools/yrg-connect -d --to 128:0   # отключить
+./tools/yrg-connect --list          # list available ports
+./tools/yrg-connect --to 128:0      # connect to the first port of client 128
+./tools/yrg-connect -d --to 128:0   # disconnect
 ```
 
-По умолчанию берётся первый доступный для записи клиент, кроме `Midi Through`.
+By default, the first writable client other than `Midi Through` is selected.
 
-## Состав
+## Layout
 
 ```
-src/yrg-inspect.c          разбор текстового дампа дескрипторов и вердикт
-tools/yrg-probe            сбор диагностики в один каталог
-tools/yrg-connect          поиск порта по имени и aconnect
-tools/yrg-make-udev        подстановка VID/PID в шаблон правила
-udev/*.rules.in            шаблон правила
-tests/fixtures/            синтетические дампы (не с реального устройства)
-tests/run.sh               офлайн-тесты инспектора
+src/yrg-inspect.c          parse a text descriptor dump and produce a verdict
+tools/yrg-probe            collect diagnostics into one directory
+tools/yrg-connect          find a port by name and run aconnect
+tools/yrg-make-udev        substitute VID/PID into the rule template
+udev/*.rules.in            rule template
+tests/fixtures/            synthetic dumps (not from a real device)
+tests/run.sh               offline inspector tests
 ```
 
-`yrg-inspect` работает без железа: на вход подаётся вывод `lsusb -v` или `-`
-для stdin. Формат отчёта проверяется тестами на синтетических фикстурах.
+`yrg-inspect` works without hardware: it reads `lsusb -v` output, or `-` for
+stdin. The report format is covered by tests on synthetic fixtures.
 
-## Чего здесь нет и почему
+## What is intentionally missing, and why
 
-- **Патча ядра и DKMS-модуля.** Quirk имеет смысл только при подтверждённом
-  отклонении от класса, а проверить загрузку модуля без устройства нельзя;
-  непроверенный код уровня ядра хуже его отсутствия.
-- **Userspace-демона на libusb.** Он оправдан только при наличии вендорского
-  интерфейса в дампе. До этого писать нечего: протокол неизвестен.
-- **Готового `.deb`.** Сборка тривиальна (`make`), а имя пакета и зависимости
-  зависят от дистрибутива.
+- **A kernel patch and DKMS module.** A quirk only makes sense once a class
+  deviation is confirmed, and loading a module cannot be tested without the
+  device; untested kernel-level code is worse than none.
+- **A userspace libusb daemon.** It is only justified if the dump shows a
+  vendor interface. Until then there is nothing to write: the protocol is
+  unknown.
+- **A ready-made `.deb`.** Building is trivial (`make`), while the package
+  name and dependencies are distribution-specific.
 
-## Правовая рамка
+## Legal notes
 
-Код написан с нуля, опирается на публичную спецификацию USB MIDI Class и
-публичные исходники ядра Linux. Проприетарные драйверы, прошивки и утилиты
-производителя не используются и не декомпилируются. Прошивка устройства не
-перепрошивается: набор только читает дескрипторы и работает с MIDI-потоком.
+The code is written from scratch and relies on the public USB MIDI Class
+specification and public Linux kernel sources. Proprietary drivers, firmware
+and vendor utilities are not used or decompiled. The device firmware is not
+modified: the toolkit only reads descriptors and works with the MIDI stream.

@@ -137,7 +137,7 @@ def read_events(path, bus=None, dev=None, stop=None):
 
 
 def usb_midi_frames(payloads):
-    """Собрать MIDI-сообщения из USB-MIDI event packets (4 байта на пакет)."""
+    """Assemble MIDI messages from USB-MIDI event packets (4 bytes per packet)."""
     frames = []
     current = None
     for payload in payloads:

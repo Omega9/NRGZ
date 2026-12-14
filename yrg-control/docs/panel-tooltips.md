@@ -1,12 +1,12 @@
-# Подсказки интерфейса панели (tooltips)
+# Panel interface tooltips
 
-Источник — строки самого `YRG_APP_PCPanel.exe`: подсказки хранятся там открытым
-ASCII-текстом, декомпиляция не нужна. Извлечены `strings -t d`; текст совпадает
-с тем, что видно при наведении (сверено по скриншоту Whammy Bar).
+Source — strings from `YRG_APP_PCPanel.exe` itself: tooltips are stored there as plain
+ASCII text, no decompilation needed. Extracted with `strings -t d`; the text matches
+what is visible on hover (checked against a Whammy Bar screenshot).
 
-## Верхняя панель
+## Top bar
 
-| Элемент | Подсказка |
+| Element | Tooltip |
 |---|---|
 | Get Preset | Retrieve the selected preset from the guitar. |
 | Refresh | Get the current settings from the guitar. |
@@ -16,7 +16,7 @@ ASCII-текстом, декомпиляция не нужна. Извлечен
 
 ## Preset
 
-| Элемент | Подсказка |
+| Element | Tooltip |
 |---|---|
 | Volume Guitar / Synth / Track | Guitar Volume (0 - 11) / Synth Volume (0 - 11) / Backing-track Volume (0 - 11) |
 | Track # | Currenly select backing track |
@@ -31,7 +31,7 @@ ASCII-текстом, декомпиляция не нужна. Извлечен
 
 ## Bend
 
-| Элемент | Подсказка |
+| Element | Tooltip |
 |---|---|
 | Slide | Slide mode enabled/disabled |
 | Slide Range | Slide range in semitones (half-steps) |
@@ -39,20 +39,20 @@ ASCII-текстом, декомпиляция не нужна. Извлечен
 
 ## Velocity Tables
 
-| Элемент | Подсказка |
+| Element | Tooltip |
 |---|---|
 | Guitar / Synth / MIDI | Currently selected Guitar / Synth / MIDI Velocity Curve |
 
 ## Modulation
 
-| Элемент | Подсказка |
+| Element | Tooltip |
 |---|---|
 | Pd (Depth) | Modulation Depth (0 - 127) |
 | PS (Speed) | Modulation Speed (0 - 127) |
 
 ## Performance Parameters
 
-| Элемент | Подсказка |
+| Element | Tooltip |
 |---|---|
 | HP (Hammer pre Delay) | Sets a short pre-delay time before recognizing hammers ons |
 | ES (Trigger Sensitivity) | Sets the level at which vibration on a string triggers a note |
@@ -64,39 +64,39 @@ ASCII-текстом, декомпиляция не нужна. Извлечен
 
 ## String Gain / Custom Tuning
 
-| Элемент | Подсказка |
+| Element | Tooltip |
 |---|---|
 | String Gain | Controls the gain of each string. |
-| Gain струн 1–6 | Input gain of the 1st … 6th string |
+| Gain of strings 1–6 | Input gain of the 1st … 6th string |
 | Custom Tuning | Current custom tuning |
-| Строки 1–6 | MIDI note value of the 1st … 6th string |
+| Strings 1–6 | MIDI note value of the 1st … 6th string |
 
-## Кнопки внизу
+## Bottom buttons
 
-| Элемент | Подсказка |
+| Element | Tooltip |
 |---|---|
 | Save Preset | Save the selected preset to the guitar |
 | Reset All Presets | Return all presets to factory settings. |
 | Reset (Performance Parameters) | Return performance parameters to factory settings |
-| BACK TO STUDIO | подсказки нет (только картинки `QuitBut*.png`) |
-| QUIT | подсказки нет |
+| BACK TO STUDIO | no tooltip (only images `QuitBut*.png`) |
+| QUIT | no tooltip |
 
-## Замечания по поведению контролов
+## Notes on control behaviour
 
-- **Whammy Bar Range**: подтверждено записью — при Slide Range `02`
-  стрелка вверх заблокирована; после подъёма Slide Range до `03` Whammy
-  поднялся до `03` (`07 02 03`). Ограничение «не больше Slide Range»
-  действует именно на стрелку вверх.
-- **od / Open string damping**: кликать нужно по кружку `(56,394)`; клик
-  по надписи `od` кадров не даёт. Запись `0A:09` подтверждена (`01`/`00`).
-  Без отметки `chkOpenStringDamping` сам od в UI неактивен.
-- **Track #**: по подсказке — выбор backing-трека (`Currenly select backing
-  track`); поле пишет `04:01`, диапазон raw `00`…`4A` (в панели `1`…`75`),
-  счётчик wrap: после `4A` идёт `00`.
+- **Whammy Bar Range**: confirmed by writing — with Slide Range `02`
+  the up arrow is blocked; after raising Slide Range to `03`, Whammy
+  rose to `03` (`07 02 03`). The "no more than Slide Range" constraint
+  applies to the up arrow.
+- **od / Open string damping**: you need to click the circle `(56,394)`; clicking
+  the `od` label produces no frames. Writing `0A:09` is confirmed (`01`/`00`).
+  Without the `chkOpenStringDamping` check, od itself is inactive in the UI.
+- **Track #**: per the tooltip — backing track selection (`Currenly select backing
+  track`); the field writes `04:01`, raw range `00`…`4A` (panel `1`…`75`),
+  the counter wraps: after `4A` comes `00`.
 
-## Связанные строки из бинарника
+## Related strings from the binary
 
 - `spinBox_Track 1 - %d`, `spinBox_CurrentPreset 1 - %d`,
-  `spinBox_TrackVolume 0 - %d` — диапазоны для соответствующих полей.
+  `spinBox_TrackVolume 0 - %d` — ranges for the corresponding fields.
 - `chkOpenStringDamping`, `spinBox_TapVelocity`, `spinBox_GuitarTranspose_2` —
-  имена виджетов, по которым сопоставлены подсказки.
+  widget names used to match the tooltips.

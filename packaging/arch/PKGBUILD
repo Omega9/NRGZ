@@ -1,0 +1,56 @@
+# Maintainer: Nobody Rocks Guitar Zero contributors
+pkgname=nobody-rocks-guitar-zero
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Qt Widgets control panel for the You Rock Guitar YRG-1000"
+arch=('x86_64')
+_ghrepo="Omega9/NRGZ"
+url="https://github.com/${_ghrepo}"
+license=('MIT')
+depends=('qt6-base' 'alsa-lib' 'hicolor-icon-theme')
+makedepends=('cmake' 'ninja' 'pkgconf')
+
+_cmake_version() {
+  sed -nE 's/^project\([^ ]+ VERSION ([0-9]+(\.[0-9]+)*).*/\1/p' "$1" | head -n1
+}
+
+# When this PKGBUILD is used inside a full source checkout (packaging/arch/),
+# build the current working tree and take pkgver from ui/qt/CMakeLists.txt.
+# Otherwise fall back to the tagged GitHub source archive.
+_repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+if [[ -f "${_repo_root}/ui/qt/CMakeLists.txt" ]]; then
+  source=()
+  sha256sums=()
+  _srcdir="${_repo_root}"
+  pkgver="$(_cmake_version "${_repo_root}/ui/qt/CMakeLists.txt")"
+  if [[ -z "${pkgver}" ]]; then
+    echo "Cannot read VERSION from ui/qt/CMakeLists.txt" >&2
+    exit 1
+  fi
+else
+  source=("${pkgname}-${pkgver}.tar.gz::https://github.com/${_ghrepo}/archive/refs/tags/v${pkgver}.tar.gz")
+  sha256sums=('SKIP')
+  _srcdir="${srcdir}/${_ghrepo##*/}-${pkgver}"
+fi
+
+build() {
+  _cmake_ver="$(_cmake_version "${_srcdir}/ui/qt/CMakeLists.txt")"
+  if [[ "${_cmake_ver}" != "${pkgver}" ]]; then
+    echo "Version mismatch: PKGBUILD pkgver=${pkgver}, CMakeLists.txt VERSION=${_cmake_ver}" >&2
+    return 1
+  fi
+  cmake -S "${_srcdir}/ui/qt" -B "${srcdir}/build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build "${srcdir}/build"
+}
+
+package() {
+  DESTDIR="${pkgdir}" cmake --install "${srcdir}/build"
+  install -Dm644 "${_srcdir}/packaging/nobody-rocks-guitar-zero.desktop" \
+    "${pkgdir}/usr/share/applications/nobody-rocks-guitar-zero.desktop"
+  install -Dm644 "${_srcdir}/packaging/nobody-rocks-guitar-zero.png" \
+    "${pkgdir}/usr/share/icons/hicolor/256x256/apps/nobody-rocks-guitar-zero.png"
+  install -Dm644 "${_srcdir}/LICENSE" \
+    "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

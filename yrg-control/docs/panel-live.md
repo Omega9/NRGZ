@@ -1,13 +1,13 @@
-# Запись трафика родной панели под Wine (без usbmon и root)
+# Recording native panel traffic under Wine (without usbmon and root)
 
-usbmon требует root, а `connect_from` на порт Wine отклоняется (`-EINVAL`),
-поэтому трафик панели снимается перехватом ALSA-вызовов внутри Wine-процесса.
+usbmon requires root, and `connect_from` to the Wine port is rejected (`-EINVAL`),
+so panel traffic is captured by intercepting ALSA calls inside the Wine process.
 
-## Метод
+## Method
 
-`captures/panel-spy.c` — LD_PRELOAD-обёртка над `snd_seq_event_output` /
-`snd_seq_event_output_direct`: логирует SysEx (и CC/ноты) в файл, затем
-вызывает оригинал. Сборка и запуск:
+`captures/panel-spy.c` — an LD_PRELOAD wrapper over `snd_seq_event_output` /
+`snd_seq_event_output_direct`: logs SysEx (and CC/notes) to a file, then
+calls the original. Build and run:
 
 ```sh
 clang -shared -fPIC -O2 -o /tmp/gigatool/spy.so captures/panel-spy.c -ldl -lasound
@@ -15,20 +15,20 @@ WINEPREFIX=~/.local/share/winegui/prefixes/Music LD_PRELOAD=/tmp/gigatool/spy.so
   wine "C:\\Program Files (x86)\\YRG_App\\YRG_APP_PCPanel.exe"
 ```
 
-Лог: `/tmp/gigatool/preload.log`, копия — `captures/panel-live.log`;
-скриншот панели — `captures/panel-live.png`.
+Log: `/tmp/gigatool/preload.log`, copy — `captures/archive/panel-live.log`;
+panel screenshot — `captures/archive/panel-live.png`.
 
-## Что делает панель
+## What the panel does
 
-Старт (совпадает с `start.bin`):
+Startup (matches `start.bin`):
 
 ```
-14 01 -> 16 11 00 -> 10 00 03 -> 1A -> 16 10 07 -> 43 чтения (Get Preset)
+14 01 -> 16 11 00 -> 10 00 03 -> 1A -> 16 10 07 -> 43 reads (Get Preset)
 ```
 
-`Get Preset` и `Refresh` шлют только чтения `10 page index` (43 и 44).
+`Get Preset` and `Refresh` send only reads `10 page index` (43 and 44).
 
-Панель читает **37 уникальных адресов**:
+The panel reads **37 unique addresses**:
 
 ```
 00:03 00:12 01:03 0A:07 07:01 06:02 0A:09 0A:08 0A:03 05:02 0A:0A
@@ -37,35 +37,35 @@ WINEPREFIX=~/.local/share/winegui/prefixes/Music LD_PRELOAD=/tmp/gigatool/spy.so
 0A:06 00:01 07:02 0A:00
 ```
 
-Не читает `0A:01`, `0A:02`, `0A:05` — вероятно, служебные, в UI не выведены.
-`05:20` читает по суб-индексам.
+It does not read `0A:01`, `0A:02`, `0A:05` — probably service ones, not exposed in the UI.
+`05:20` is read by sub-indexes.
 
-## Запись поля
+## Writing a field
 
-Изменение Patch в панели дало ровно один кадр:
+Changing Patch in the panel produced exactly one frame:
 
 ```
-F0 00 01 67 03 01 01 F7     (03:01 = 01), без 00 10
+F0 00 01 67 03 01 01 F7     (03:01 = 01), without 00 10
 ```
 
-То есть панель не шлёт `apply` на каждое изменение поля — устройство
-применяет запись само. `00 10` в прошлых захватах приходил от Save Preset,
-а не от правки поля.
+That is, the panel does not send `apply` for every field change — the device
+applies the write itself. `00 10` in earlier captures came from Save Preset,
+not from editing a field.
 
-## usbmon-запись с root и Xvfb
+## usbmon capture with root and Xvfb
 
-С root-записью (`captures/panel-usb.bin`, 686 сообщений) и панелью,
-запущенной в `Xvfb :99`, удалось пройти поля. В Xvfb клики `xdotool`
-фокусируют спинбоксы (в Xwayland — нет), поэтому панель шлёт именно ту
-запись, которую мы меняем.
+With a root capture (`captures/archive/panel-usb.bin`, 686 messages) and the panel
+running in `Xvfb :99`, we managed to walk the fields. In Xvfb `xdotool` clicks
+focus spinboxes (in Xwayland they do not), so the panel sends exactly the
+write we are making.
 
-Подтверждённые записи панели (ответ на каждую — `7E 00 66 F7`):
+Confirmed panel writes (response to each — `7E 00 66 F7`):
 
-| Поле | Адрес | Значения |
+| Field | Address | Values |
 |---|---|---|
 | Transpose | `01:03` | `3F` → `40` |
 | Slide Range | `07:01` | `03` → `02` |
-| Whammy Range | `07:02` | отдельно не менялся |
+| Whammy Range | `07:02` | not changed separately |
 | Global Volume | `00:02` | `41` → `40` |
 | Velocity | `06:02` | `65` → `64` |
 | Velocity Table Guitar | `01:04` | `03` → `04` → `05` → `04` |
@@ -77,16 +77,16 @@ F0 00 01 67 03 01 01 F7     (03:01 = 01), без 00 10
 | Hammer Predelay | `0A:03` | `06 06` → `06 05` |
 | Trigger Sensitivity | `0A:00` | `06` → `05` |
 
-Важно: у векторных полей запись идёт с суб-индексом —
-`page index sub value` (`0A 0A 00 09` — String Gain струны 0 = 9;
-`05 20 00 …` — Custom Tuning sub 00 и 6 байт строя). Скалярные поля
-пишутся как `page index value`. Apply `00 10` панель при этом не шлёт.
+Important: vector fields are written with a sub-index —
+`page index sub value` (`0A 0A 00 09` — String Gain of string 0 = 9;
+`05 20 00 …` — Custom Tuning sub 00 and 6 tuning bytes). Scalar fields
+are written as `page index value`. The panel does not send `00 10` apply here.
 
-## Добитые поля и флаги (Xvfb, второй проход)
+## Remaining fields and flags (Xvfb, second pass)
 
-Подтверждены ещё и переключатели (ответ `7E 00 66 F7` на каждый):
+More toggles confirmed (response `7E 00 66 F7` to each):
 
-| Поле | Адрес | Записи |
+| Field | Address | Writes |
 |---|---|---|
 | Hammer Decay | `0A:06` | `07` → `06` |
 | Modulation Depth (Pd) | `09:00` | `09 00 01 41` → `09 00 01 40` |
@@ -96,144 +96,143 @@ F0 00 01 67 03 01 01 F7     (03:01 = 01), без 00 10
 | Auto Silence (RS) | `05:02` | `01` → `00` |
 | Open Tuning | `05:00` | `01` → `00` |
 
-Запись `09:00` идёт с лишним байтом (`09 00 01 41`), а не как скаляр
-`page index value` — вероятно, Pd/PS передаются парой.
+Writing `09:00` goes with an extra byte (`09 00 01 41`), not as a scalar
+`page index value` — probably Pd/PS are sent as a pair.
 
-PS (`09:01`) отдельной записью так и не появился: клики по стрелке попадали
-в Pd, а запись `09 01` в логе отсутствует — формат PS остаётся неясным.
-## Сеанс 3: od, Track #, Whammy и поле «You Rock»
+PS (`09:01`) never appeared as a separate write: clicks on the arrow landed
+in Pd, and no `09 01` write is present in the log — the PS format remains unclear.
+## Session 3: od, Track #, Whammy and the "You Rock" field
 
-usbmon-дамп `captures/panel-od.bin` (357 702 байта) оказался непригоден:
-в него попал чужой device (`Ii:1:003`), кадров протокола нет
-(`grep -c "F0 00 01 67"` = 0). Достоверный источник этого сеанса — лог
-`LD_PRELOAD`; копия — `captures/panel-od.log`.
+The usbmon dump `captures/archive/panel-od.bin` (357,702 bytes) turned out unusable:
+a foreign device (`Ii:1:003`) got into it, no protocol frames
+(`grep -c "F0 00 01 67"` = 0). The reliable source of this session is the
+`LD_PRELOAD` log; copy — `captures/archive/panel-od.log`.
 
-Подтверждённые записи (ответ `7E 00 66 F7` на каждую):
+Confirmed writes (response `7E 00 66 F7` to each):
 
-| Поле | Адрес | Записи |
+| Field | Address | Writes |
 |---|---|---|
-| od — Open string damping (чекбокс) | `0A:09` | `01` → `00` → `01` |
-| Track # | `04:01` | `01` → … → `4A`, wrap `4A` → `00`; возврат `00` |
-| Whammy Range | `07:02` | `03` (при Slide Range `03`) → `02` |
-| Поле под «You Rock» | `08:01` | `01` → `00` |
+| od — Open string damping (checkbox) | `0A:09` | `01` → `00` → `01` |
+| Track # | `04:01` | `01` → … → `4A`, wrap `4A` → `00`; return `00` |
+| Whammy Range | `07:02` | `03` (with Slide Range `03`) → `02` |
+| Field under "You Rock" | `08:01` | `01` → `00` |
 
-Наблюдения:
+Observations:
 
-- Чекбокс `chkOpenStringDamping` — кружок на `(56,394)`. Клик по слову `od`
-  рядом с кружком кадров не даёт: попадает в надпись.
-- Track #: диапазон raw `00`…`4A` (в панели `1`…`75`). После `4A` счётчик
-  переходит на `00` (wrap), поэтому «верх» фиксируется по последнему
-  значению перед обнулением; вниз wrap `00` → `4A`.
-- Whammy: при Slide Range `02` стрелка вверх заблокирована; после подъёма
-  Slide Range до `03` Whammy поднялся до `03` — ограничение «не больше
-  Slide Range» действует именно на стрелку вверх.
-- Поле под радиокнопкой «You Rock» пишет `08:01` (raw `00`, на экране `1`) —
-  отображение = raw + 1, как у Track #.
+- The `chkOpenStringDamping` checkbox — a circle at `(56,394)`. Clicking the word `od`
+  next to the circle produces no frames: it hits the label.
+- Track #: raw range `00`…`4A` (panel `1`…`75`). After `4A` the counter
+  goes to `00` (wrap), so the "top" is fixed by the last value before zeroing;
+  pressing down wraps `00` → `4A`.
+- Whammy: with Slide Range `02` the up arrow is blocked; after raising
+  Slide Range to `03`, Whammy rose to `03` — the "no more than
+  Slide Range" constraint applies to the up arrow.
+- The field under the "You Rock" radio button writes `08:01` (raw `00`, displayed `1`) —
+  display = raw + 1, like Track #.
 
-## Возврат значений
+## Returning values
 
-После сеанса: `04:01` = `00`, `0A:09` = `00`, `07:01` = `02`, `07:02` = `02`,
-`08:01` = `00`. Дамп `snapshot-before.json` против нового — **0 изменений**.
+After the session: `04:01` = `00`, `0A:09` = `00`, `07:01` = `02`, `07:02` = `02`,
+`08:01` = `00`. Dump `snapshot-before.json` vs the new one — **0 changes**.
 
-Побочно выяснилось: запись `00:01` (preset_number) обнуляет служебную
-`00:03` (`01 03 00 09 00 00 00`) и подтверждения не получает; `preset-recall`
-тоже остаётся без ответа. Program change на пресет 1 восстанавливает
-и `00:01`, и `00:03` — это и вернуло эталон.
+Incidentally it turned out: writing `00:01` (preset_number) zeroes the service
+`00:03` (`01 03 00 09 00 00 00`) and gets no acknowledgment; `preset-recall`
+also stays unanswered. A program change to preset 1 restores
+both `00:01` and `00:03` — that is what returned the baseline.
 
-Reset и Reset All Presets не нажимались. Панель остановлена `kill -TERM`,
-затем `-9`: паники `7B`/`79` в логе нет (0 совпадений), флеш не тронут.
+Reset and Reset All Presets were not pressed. The panel was stopped with `kill -TERM`,
+then `-9`: no `7B`/`79` panic in the log (0 matches), flash untouched.
 
-## Сеанс 4: PS, Slide mode и границы (Xvfb, лог `captures/panel-ps.log`)
+## Session 4: PS, Slide mode and limits (Xvfb, log `captures/archive/panel-ps.log`)
 
-Подтверждено записью:
+Confirmed by writing:
 
-| Поле | Адрес | Записи |
+| Field | Address | Writes |
 |---|---|---|
 | PS — Modulation Speed | `09:01` | `09 01 01 21` (33) → `09 01 01 20` (32) |
-| Slide mode (радиокнопка Slide) | `07:00` | `01` → `00` |
+| Slide mode (Slide radio button) | `07:00` | `01` → `00` |
 
-PS пишется тем же векторным форматом, что и Pd: `page index 01 value`
-(лишний байт `01` перед значением). Клик по полю `(376,278)` + стрелка
-вверх/вниз — рабочий способ; стрелка спинбокса по `(398,278)` не попадает.
+PS is written in the same vector format as Pd: `page index 01 value`
+(an extra byte `01` before the value). Clicking the field `(376,278)` + arrow
+up/down is the working way; the spinbox arrow at `(398,278)` misses.
 
-Границы на устройстве (RAM, проверка через чтение):
+Device limits (RAM, checked by reading):
 
-| Поле | Принято | Отклонено |
+| Field | Accepted | Rejected |
 |---|---|---|
-| Slide Range `07:01` | `01` … `0C` | `00`, `0D` и выше |
-| Whammy Range `07:02` | `02` … `0C` | `0D` и выше; `00` не проверен |
-| Transpose `01:03` | `00` … `7F` | — (отображение = raw − 64) |
+| Slide Range `07:01` | `01` … `0C` | `00`, `0D` and above |
+| Whammy Range `07:02` | `02` … `0C` | `0D` and above; `00` not tested |
+| Transpose `01:03` | `00` … `7F` | — (display = raw − 64) |
 | Velocity `06:02` | `00` … `7F` | — |
 | Patch `03:01` | `00` … `7F` | — |
 
-Важно: устройство **не** связывает Whammy со Slide — при Slide Range `02`
-запись Whammy `03` принимается; ограничение «Whammy ≤ Slide Range» живёт
-только в UI панели.
+Important: the device does **not** link Whammy to Slide — with Slide Range `02`
+writing Whammy `03` is accepted; the "Whammy ≤ Slide Range" constraint lives
+only in the panel UI.
 
-Методическая заметка: чтение сразу после записи ненадёжно (`param get`
-возвращает `00`), нужна пауза ~0,7–1 с между `param set` и `param get`.
+Methodological note: reading immediately after a write is unreliable (`param get`
+returns `00`); a pause of ~0.7–1 s is needed between `param set` and `param get`.
 
-Возврат: Slide `02`, Whammy `02`, Transpose `40`, Velocity `64`, Patch `00`;
-`diff` с `snapshot-before.json` — **0 изменений**. Панель остановлена без
-QUIT, паники нет.
+Return: Slide `02`, Whammy `02`, Transpose `40`, Velocity `64`, Patch `00`;
+`diff` with `snapshot-before.json` — **0 changes**. The panel was stopped without
+QUIT, no panic.
 
-## Сеанс 5: UI-привязка «неопознанных» адресов (11 адресов)
+## Session 5: UI mapping of "unidentified" addresses (11 addresses)
 
-Методика: запись значения → клик **Refresh** → снимок окна → сравнение с
-эталонным снимком (`magick compare -metric AE`), затем откат и повторная
-сверка. Панель в Xvfb, лог — `captures/panel-ui-map.log`.
+Method: write a value → click **Refresh** → snapshot the window → compare with
+the reference snapshot (`magick compare -metric AE`), then roll back and re-check. Panel in Xvfb, log — `captures/archive/panel-ui-map.log`.
 
-| Адрес | Что в интерфейсе | Запись | Реакция UI |
+| Address | What in the UI | Write | UI reaction |
 |---|---|---|---|
-| `01:00` | радиокнопка **Guitar** (кружок, root `25,127`) | `0`/`1` | есть: `0` гасит точку |
-| `01:01` | поле значения под Guitar (`48,150`) | `0`/`1` | есть: меняется цифра |
-| `02:00` | радиокнопка **Synth** (`101,127`) | `0`/`1` | есть |
-| `02:01` | поле под Synth (`124,150`) | `0`/`1` | есть |
-| `05:01` | поле под **Open Tuning** (`124,194`) | `0`/`1` | есть |
-| `08:00` | радиокнопка **You Rock** (`25,171`) | `0`/`1` | есть |
-| `08:01` | поле под You Rock (`48,194`) | `0`/`1` | есть (отображение = raw + 1) |
-| `0A:01` | нет (векторное поле: 6 значений по струнам) | только суб-индексом | нет (AE = 0) |
-| `0A:02` | нет (векторное поле: 6 значений по струнам) | только суб-индексом | нет (AE = 0) |
-| `0A:05` | — | скаляр не принимается (`04` не меняется) | нет (AE = 0) |
-| `00:03` | — | не принимается ни скаляр, ни суб | нет (AE = 0) |
+| `01:00` | **Guitar** radio button (circle, root `25,127`) | `0`/`1` | yes: `0` clears the dot |
+| `01:01` | value field under Guitar (`48,150`) | `0`/`1` | yes: digit changes |
+| `02:00` | **Synth** radio button (`101,127`) | `0`/`1` | yes |
+| `02:01` | field under Synth (`124,150`) | `0`/`1` | yes |
+| `05:01` | field under **Open Tuning** (`124,194`) | `0`/`1` | yes |
+| `08:00` | **You Rock** radio button (`25,171`) | `0`/`1` | yes |
+| `08:01` | field under You Rock (`48,194`) | `0`/`1` | yes (display = raw + 1) |
+| `0A:01` | none (vector field: 6 per-string values) | only via sub-index | no (AE = 0) |
+| `0A:02` | none (vector field: 6 per-string values) | only via sub-index | no (AE = 0) |
+| `0A:05` | — | scalar not accepted (`04` does not change) | no (AE = 0) |
+| `00:03` | — | accepted neither as scalar nor sub | no (AE = 0) |
 
-Вывод по структуре блока Preset: (флаг, значение) = (`01:00`,`01:01`) —
+Conclusion on the Preset block structure: (flag, value) = (`01:00`,`01:01`) —
 Guitar, (`02:00`,`02:01`) — Synth, (`08:00`,`08:01`) — You Rock,
 (`05:00`,`05:01`) — Open Tuning.
 
-Технические грабли:
+Technical gotchas:
 
-- Скалярная запись в вектор `0A:01` (`0A 01 05`) пишет `77` в последний
-  байт и разрушает вектор: `0A 0A 0A 0A 0A 0A` → `0A 0A 0A 0A 0A 77`.
-  Восстанавливается только по суб-индексам:
+- A scalar write to vector `0A:01` (`0A 01 05`) writes `77` into the last
+  byte and destroys the vector: `0A 0A 0A 0A 0A 0A` → `0A 0A 0A 0A 0A 77`.
+  It can be restored only via sub-indexes:
   `F0 00 01 67 0A 01 <sub> 0A F7`, sub = 0…5.
-- Вектор `0A:02` (`01`×6) пишется так же — суб-индексами.
-- `0A:05` и `00:03` запись не принимают (read-only/служебные).
-- В ходе сеанса `05:20` (Custom Tuning) незаметно изменился: второй байт
-  `01` → `00` у sub 00…08. Попытка записать `05 20 00 <6 нот> 00 00`
-  перевела sub 00 в `01 01 77 00…`. Восстановлено командой **program
-  change 1**: пресет перезагружен из флеша, `diff` с эталоном — **0**.
-  Вывод: после экспериментов с векторами делать PC и сверять `diff`.
+- Vector `0A:02` (`01`×6) is written the same way — via sub-indexes.
+- `0A:05` and `00:03` do not accept writes (read-only/service).
+- During the session `05:20` (Custom Tuning) quietly changed: the second byte
+  `01` → `00` for sub 00…08. An attempt to write `05 20 00 <6 notes> 00 00`
+  moved sub 00 to `01 01 77 00…`. Restored with **program change 1**:
+  the preset was reloaded from flash, `diff` against the baseline — **0**.
+  Conclusion: after experiments with vectors, send a PC and check `diff`.
 
-Итог: все значения возвращены, `diff` с `snapshot-before.json` — 0
-изменений; панель остановлена без QUIT, паники нет.
+Result: all values returned, `diff` with `snapshot-before.json` — 0
+changes; the panel was stopped without QUIT, no panic.
 
-## Сеанс 6: версия прошивки, предел Track # и 08:01
+## Session 6: firmware version, Track # limit and 08:01
 
-Блок «My You Rock Guitar» панели показывает:
+The "My You Rock Guitar" block of the panel shows:
 
 ```
-Serial Number:   [YRG_00005812]   — совпадает с handshake 7C 00 "YRG_00005812"
-Firmware Version: 1.309           — на устройстве не 1.132, а 1.309
+Serial Number:   [YRG_00005812]   — matches handshake 7C 00 "YRG_00005812"
+Firmware Version: 1.309           — the device reports 1.309, not 1.132
 Library Version:  8
 ```
 
-**Track #**: спинбокс панели проходит `1`…`75` (raw `00`…`4A`), после `4A`
-переходит на `00` — ровно как устройство. В мануале 1.105 указано 35 треков,
-т.е. диапазон 75 — расширение прошивки 1.309, а не ошибка панели.
+**Track #**: the panel spinbox goes `1`…`75` (raw `00`…`4A`), after `4A`
+it goes to `00` — exactly like the device. The 1.105 manual states 35 tracks,
+i.e. the 75 range is an extension of firmware 1.309, not a panel bug.
 
-**08:01 (You Rock Scale Type)**: панель принимает `08 01 01` (тип 2),
-`08 00` — сам режим You Rock. Официально типов два (Type 1/2, errata 1.25).
+**08:01 (You Rock Scale Type)**: the panel accepts `08 01 01` (type 2),
+`08 00` — the You Rock mode itself. Officially there are two types (Type 1/2, errata 1.25).
 
-Возврат: `04:01` = `00`, `08:01` = `00`; `diff` с эталоном — **0**; панель
-остановлена без QUIT, паники нет. Лог: `captures/panel-track-range.log`.
+Return: `04:01` = `00`, `08:01` = `00`; `diff` against the baseline — **0**; panel
+stopped without QUIT, no panic. Log: `captures/archive/panel-track-range.log`.

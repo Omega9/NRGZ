@@ -1,7 +1,7 @@
-=== начало 17:07:19 ===
+=== start 17:07:19 ===
 preset=b'\x01\x00\x00\x00\x00\x00\x00'
 velocity=b'd\x00\x00\x00\x00\x00\x00'
-17:07:22 baseline dump сохранён
+17:07:22 baseline dump saved
 transpose orig=b'@\x00\x00\x00\x00\x00\x00'
 17:07:22 write 01:03 = 3C 0
   read -> b'<\x00\x00\x00\x00\x00\x00'
@@ -49,4 +49,4 @@ transpose orig=b'@\x00\x00\x00\x00\x00\x00'
   0A:01 -> b'\n\n\n\n\n\n\x00'
   0A:02 -> b'\x01\x01\x01\x01\x01\x01\x00'
   0A:05 -> b'\x04\x00\x00\x00\x00\x00\x00'
-17:07:55 финал: расхождений 0: []
+17:07:55 final: 0 differences: []

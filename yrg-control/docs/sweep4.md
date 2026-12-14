@@ -1,46 +1,46 @@
-# Проход 4: кнопки панели и MIDI-каналы
+# Sweep 4: panel buttons and MIDI channels
 
-Базовый дамп до эксперимента: `captures/baseline-2026-12-14.json`
-(пресет 99, patch 98, все поля читаются).
+Baseline dump before the experiment: `captures/baseline-2026-12-14.json`
+(preset 99, patch 98, all fields readable).
 
-Захват:
+Capture:
 
 ```
-sudo timeout 600 cat /sys/kernel/debug/usb/usbmon/1u > ~/GIT/NRGZ/captures/sweep4.bin
-sudo chown $USER ~/GIT/NRGZ/captures/sweep4.bin
+sudo timeout 600 cat /sys/kernel/debug/usb/usbmon/1u > captures/archive/sweep4.bin
+sudo chown $USER captures/archive/sweep4.bin
 ```
 
-## Порядок действий
+## Procedure
 
-| № | Действие в панели | Что проверяем |
+| # | Action in panel | What we check |
 |---|---|---|
-| 1 | Current Preset → **1** | какие кадры шлёт выбор пресета |
-| 2 | **Get Preset** | последовательность чтений `10 page index` |
-| 3 | **Refresh** | отличается ли от Get Preset |
-| 4 | **Save Preset** | кадр `02 02 nn`; сохраняем пресет 1 на него же |
-| 5 | MIDI Channel: 1 → 2 | адрес моноканала, обычный режим |
-| 6 | MIDI Channel: 2 → 1 | возврат |
-| 7 | MIDI Channel: 1 → 17 | режим MONO, струны на каналах 1–6 |
-| 8 | MIDI Channel: 17 → 18 | струны на каналах 7–12 |
-| 9 | MIDI Channel: 18 → 19 | струны на каналах 6–1 |
-| 10 | MIDI Channel: 19 → 20 | струны на каналах 12–7 |
-| 11 | MIDI Channel: 20 → 1 | возврат в обычный режим |
+| 1 | Current Preset → **1** | which frames preset selection sends |
+| 2 | **Get Preset** | sequence of reads `10 page index` |
+| 3 | **Refresh** | whether it differs from Get Preset |
+| 4 | **Save Preset** | frame `02 02 nn`; save preset 1 onto itself |
+| 5 | MIDI Channel: 1 → 2 | mono-channel address, normal mode |
+| 6 | MIDI Channel: 2 → 1 | return |
+| 7 | MIDI Channel: 1 → 17 | MONO mode, strings on channels 1–6 |
+| 8 | MIDI Channel: 17 → 18 | strings on channels 7–12 |
+| 9 | MIDI Channel: 18 → 19 | strings on channels 6–1 |
+| 10 | MIDI Channel: 19 → 20 | strings on channels 12–7 |
+| 11 | MIDI Channel: 20 → 1 | return to normal mode |
 
-Отдельных каналов струн в панели нет: строки `E: Ch. 1 …` — только
-отображение, а режим задаётся одним значением MIDI Channel (1–20).
+There are no separate string channels in the panel: lines `E: Ch. 1 …` are only
+a display, and the mode is set by a single MIDI Channel value (1–20).
 
-Пауза 2–3 секунды между действиями. Порядок важен: по нему я привяжу
-кадры к полям.
+Pause 2–3 seconds between actions. Order matters: I will use it to associate
+frames with fields.
 
-## Про Save Preset
+## About Save Preset
 
-Перед нажатием убедиться, что **Current Preset = 1**. Тогда панель сохранит
-в пресет 1 те же значения, которые из него загрузила, — запись во флеш будет
-без изменений. Сохранение в 99 или другой пресет не нужно.
+Before pressing, make sure **Current Preset = 1**. Then the panel will save
+into preset 1 the same values it loaded from it — the flash write will be
+without changes. Saving to 99 or another preset is not needed.
 
-## Таблица значений MIDI Channel
+## MIDI Channel value table
 
-| Значение | Строка 1 (E низк.) | 2 (A) | 3 (D) | 4 (G) | 5 (B) | 6 (E выс.) |
+| Value | String 1 (low E) | 2 (A) | 3 (D) | 4 (G) | 5 (B) | 6 (high E) |
 |---|---|---|---|---|---|---|
 | 1–16 | n | n | n | n | n | n |
 | 17 | 1 | 2 | 3 | 4 | 5 | 6 |
@@ -48,34 +48,34 @@ sudo chown $USER ~/GIT/NRGZ/captures/sweep4.bin
 | 19 | 6 | 5 | 4 | 3 | 2 | 1 |
 | 20 | 12 | 11 | 10 | 9 | 8 | 7 |
 
-Для значений 1–16 все шесть струн передаются на одном канале `n`.
+For values 1–16 all six strings are transmitted on a single channel `n`.
 
-## Результат sweep4.bin (112 кадров)
+## sweep4.bin result (112 frames)
 
-| Фаза | Время | Кадры | Вывод |
+| Phase | Time | Frames | Conclusion |
 |---|---|---|---|
-| 1 | 1666.5 | `write 00:01 = 01` | выбор пресета 1 |
-| 2 | 1668.3–1669.0 | 43 чтения | **Get Preset**: чтения `10 page index` |
-| 3 | 1671.4–1672.1 | 44 чтения | **Refresh**: те же чтения + `00:12` первым |
-| 4 | 1676.0 | `00 10` (apply) | **Save Preset** при неизменённых данных |
-| 5–9 | 1683.9–1705.2 | 23 записи | **MIDI Channel** |
+| 1 | 1666.5 | `write 00:01 = 01` | selecting preset 1 |
+| 2 | 1668.3–1669.0 | 43 reads | **Get Preset**: reads `10 page index` |
+| 3 | 1671.4–1672.1 | 44 reads | **Refresh**: same reads + `00:12` first |
+| 4 | 1676.0 | `00 10` (apply) | **Save Preset** with unchanged data |
+| 5–9 | 1683.9–1705.2 | 23 writes | **MIDI Channel** |
 
-### Get Preset и Refresh
+### Get Preset and Refresh
 
-Обе кнопки перечитывают параметры одним и тем же списком (43 адреса,
-`01:03` … `0A:00`). Refresh дополнительно читает `00:12` первым кадром.
-Отдельного «коммита» они не шлют.
+Both buttons re-read the parameters with the same list (43 addresses,
+`01:03` … `0A:00`). Refresh additionally reads `00:12` as the first frame.
+They send no separate "commit".
 
 ### Save Preset
 
-В захвате нет кадра `02 02 nn` — только `F0 00 01 67 00 10 F7` (apply).
-Похоже, панель сохраняет только изменения: при неизменённых данных писать
-нечего. Чтобы снять кадр сохранения, нужно изменить значение и нажать Save
-(это уже запись во флеш, делать осознанно и с бэкапом).
+There is no `02 02 nn` frame in the capture — only `F0 00 01 67 00 10 F7` (apply).
+It seems the panel saves only changes: with unchanged data there is nothing to write.
+To capture the save frame, change a value and press Save
+(this is already a flash write, do it deliberately and with a backup).
 
 ### MIDI Channel
 
-Адрес — **`03:05`**, значение `raw = канал − 1` (`00` = канал 1,
-`0x10` = 17, `0x13` = 20). Последовательность записей в захвате:
-`01, 00, 01…0F, 10, 11, 12, 13, 00` — соответствует перебору каналов
+The address is **`03:05`**, value `raw = channel − 1` (`00` = channel 1,
+`0x10` = 17, `0x13` = 20). The sequence of writes in the capture:
+`01, 00, 01…0F, 10, 11, 12, 13, 00` — matches cycling channels
 1 → 2 → 1 → 17 → 18 → 19 → 20 → 1.

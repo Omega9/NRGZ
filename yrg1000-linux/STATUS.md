@@ -1,38 +1,38 @@
-# Статус фактов
+# Facts Status
 
-Три уровня достоверности, без смешивания:
+Three confidence levels, without mixing:
 
-- **[спец]** подтверждено публичной спецификацией USB MIDI Class / публичным
-  кодом ядра Linux.
-- **[дамп]** подтверждено дампом конкретного устройства. Пока пусто: устройства
-  у автора нет.
-- **[предположение]** гипотеза, требующая проверки.
+- **[spec]** confirmed by the public USB MIDI Class specification / public
+  Linux kernel code.
+- **[dump]** confirmed by a dump from a specific device. Empty for now: the
+  author has no device.
+- **[assumption]** hypothesis requiring verification.
 
-| Вопрос | Статус | Чем закрывается |
+| Question | Status | How it is closed |
 |---|---|---|
-| USB MIDI Class обслуживается `snd-usb-audio` без отдельного драйвера | [спец] `sound/usb/midi.c`, класс 1 / subclass 3 | — |
-| YRG-1000 Gen 1 показывает класс-совместимый MIDI-интерфейс | [предположение] | `sudo ./tools/yrg-probe`, вердикт `CLASS-COMPLIANT MIDI` |
-| VID/PID Gen 1 | неизвестно публично, не выдумывается | строка `ID xxxx:yyyy` в `lsusb` |
-| Есть ли второй, вендорский интерфейс | неизвестно | `Interface Descriptor` с `bInterfaceClass 255` в дампе |
-| Нужен ли quirk (нестандартные endpoint'ы, размер пакета) | неизвестно | вердикт `MIDIStreaming WITHOUT BULK ENDPOINTS` |
-| Устройство питается от USB и работает без внешнего БП | [предположение] по описанию производителя | игра при отключённых батареях |
-| Стабильное имя midi-узла между переподключениями | не проверено | udev-правило + `ls -l /dev/YRG-1000-midi` |
-| Вендорские SysEx-команды переключения режимов | неизвестно | дамп трафика `amidi --dump` при переключении режима |
-| Прошивка обновляется отдельной утилитой и не трогается этим набором | [предположение] | не проверяется, набор не пишет в устройство |
+| USB MIDI Class is handled by `snd-usb-audio` without a separate driver | [spec] `sound/usb/midi.c`, class 1 / subclass 3 | — |
+| YRG-1000 Gen 1 exposes a class-compliant MIDI interface | [assumption] | `sudo ./tools/yrg-probe`, verdict `CLASS-COMPLIANT MIDI` |
+| VID/PID Gen 1 | publicly unknown, not invented | `ID xxxx:yyyy` line in `lsusb` |
+| Is there a second, vendor-specific interface | unknown | `Interface Descriptor` with `bInterfaceClass 255` in the dump |
+| Is a quirk needed (non-standard endpoints, packet size) | unknown | verdict `MIDIStreaming WITHOUT BULK ENDPOINTS` |
+| The device is USB-powered and works without an external PSU | [assumption] per the manufacturer's description | playing with batteries removed |
+| Stable midi node name across reconnections | not verified | udev rule + `ls -l /dev/YRG-1000-midi` |
+| Vendor SysEx mode-switching commands | unknown | traffic dump `amidi --dump` while switching modes |
+| Firmware is updated by a separate utility and is not touched by this kit | [assumption] | not checked, the kit does not write to the device |
 
-## Что делать по порядку
+## What to do in order
 
-1. `sudo ./tools/yrg-probe` — получить дамп и вердикт.
-2. Вердикт 0 → сгенерировать udev-правило, проверить имя узла, подключить
-   `yrg-connect`. Работа закончена, драйвер не нужен.
-3. Вердикт 2 → в дампе есть вендорский интерфейс: снять трафик `usbmon` при
-   переключении режимов, только после этого обсуждать userspace-слой.
-4. Вердикт 4 → заготовка quirk для `sound/usb/quirks.c`; без реального
-   устройства не собирается и не поставляется.
-5. Вердикт 3 → проверить режим устройства и кабель, повторить дамп.
+1. `sudo ./tools/yrg-probe` — get the dump and verdict.
+2. Verdict 0 → generate a udev rule, verify the node name, connect
+   `yrg-connect`. Work is done, no driver needed.
+3. Verdict 2 → the dump has a vendor interface: capture `usbmon` traffic when
+   switching modes, only then discuss the userspace layer.
+4. Verdict 4 → a quirk stub for `sound/usb/quirks.c`; without a real
+   device it is neither built nor shipped.
+5. Verdict 3 → check the device mode and cable, repeat the dump.
 
-## Ограничения набора
+## Kit limitations
 
-- Код не проверялся на YRG-1000 Gen 1 и вообще ни на одном реальном устройстве.
-- `yrg-inspect` проверен только на синтетических фикстурах в `tests/fixtures`.
-- Набор ничего не записывает в устройство и не меняет прошивку.
+- The code has not been tested on YRG-1000 Gen 1 or on any real device at all.
+- `yrg-inspect` is tested only on synthetic fixtures in `tests/fixtures`.
+- The kit writes nothing to the device and does not modify firmware.

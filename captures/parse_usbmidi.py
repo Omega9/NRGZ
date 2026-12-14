@@ -55,6 +55,6 @@ def fmt(b):
 if __name__ == "__main__":
     path = sys.argv[1]
     msgs = sysex_stream(packets(path))
-    print(f"сообщений: {len(msgs)}")
+    print(f"messages: {len(msgs)}")
     for ts, d, m in msgs:
         print(f"{ts/1e6:12.6f} {d:>3} {fmt(m)}")

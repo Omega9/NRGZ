@@ -1,34 +1,34 @@
-# Слепок работы официальной панели (YRG_APP_PCPanel v1.099)
+# Snapshot of the official panel (YRG_APP_PCPanel v1.099)
 
-Сводка всего, что зафиксировано по панели под Wine: старт, кнопки, все поля,
-которые удалось пройти, и что осталось непокрытым. Источники:
-`captures/start.bin`, `quit.bin`, `quit2.bin`, `sweep4.bin`, `sweep5.bin`,
+A summary of everything recorded about the panel under Wine: startup, buttons, all fields
+that were managed, and what remains uncovered. Sources:
+`captures/archive/start.bin`, `quit.bin`, `quit2.bin`, `sweep4.bin`, `sweep5.bin`,
 `sweep6.bin`, `panel-usb.bin`, `panel-live.log`, `panel-xvfb.log`,
 `panel-xvfb2.log`.
 
-## Как снималось
+## How it was captured
 
-- **usbmon** (`1u`, root) — полный трафик панели и ответы устройства;
-- **LD_PRELOAD** `captures/panel-spy.c` — перехват `snd_seq_event_output`,
-  полный hex без обрезки, работает без root;
-- **Xvfb :99** — панель в виртуальном X, клики `xdotool` фокусируют
-  спинбоксы (в Xwayland фокус не давался).
+- **usbmon** (`1u`, root) — full panel traffic and device responses;
+- **LD_PRELOAD** `captures/panel-spy.c` — interception of `snd_seq_event_output`,
+  full hex without truncation, works without root;
+- **Xvfb :99** — panel in a virtual X, `xdotool` clicks focus
+  spinboxes (in Xwayland focus was not given).
 
-## Жизненный цикл
+## Lifecycle
 
-| Событие | Кадры |
+| Event | Frames |
 |---|---|
-| Запуск / подключение | `14 01` → `7B 14 77`; `16 11 00` → `7C 00 "YRG_00005812" 00 00 00 00`; `10 00 03`; `1A` → `7C 02 …`; `16 10 07` → `7C 03 …`; затем 43 чтения |
-| `Get Preset` | 43 чтения `10 page index` |
-| `Refresh` | 44 чтения (те же + `00:12` первым) |
-| `Save Preset` | запись изменённых полей + `00 10` (sweep4/5) |
-| `Reset` | `16 18` → `7E 00 66`, затем 43 чтения |
-| `Reset All Presets` | `18` → `7E 00 66`, `00 01 01`, 43 чтения |
-| `QUIT` | паника `B0..BF 7B 00` и `B0..BF 79 00` по 16 каналам |
+| Startup / connection | `14 01` → `7B 14 77`; `16 11 00` → `7C 00 "YRG_00005812" 00 00 00 00`; `10 00 03`; `1A` → `7C 02 …`; `16 10 07` → `7C 03 …`; then 43 reads |
+| `Get Preset` | 43 reads `10 page index` |
+| `Refresh` | 44 reads (the same + `00:12` first) |
+| `Save Preset` | write changed fields + `00 10` (sweep4/5) |
+| `Reset` | `16 18` → `7E 00 66`, then 43 reads |
+| `Reset All Presets` | `18` → `7E 00 66`, `00 01 01`, 43 reads |
+| `QUIT` | panic `B0..BF 7B 00` and `B0..BF 79 00` on 16 channels |
 
-## Поля (подтверждено записью панели)
+## Fields (confirmed by panel writes)
 
-| Элемент | Адрес | Кадры |
+| Element | Address | Frames |
 |---|---|---|
 | Transpose | `01:03` | `3F` → `40` |
 | Slide Range | `07:01` | `03` → `02` |
@@ -55,13 +55,13 @@
 | Auto Silence | `05:02` | `01` → `00` |
 | Open Tuning | `05:00` | `01` → `00` |
 
-Ответ на каждую запись — `7E 00 66 F7`. `apply 00 10` панель при правке
-поля не шлёт: устройство применяет запись само.
+The response to each write is `7E 00 66 F7`. The panel does not send `apply 00 10` when editing
+a field: the device applies the write itself.
 
-Векторные поля пишутся с суб-индексом: `page index sub value`
-(`0A 0A 00 09` — String Gain струны 0 = 9; `05 20 00 …` — Custom Tuning).
+Vector fields are written with a sub-index: `page index sub value`
+(`0A 0A 00 09` — String Gain of string 0 = 9; `05 20 00 …` — Custom Tuning).
 
-## Панель читает 37 адресов
+## The panel reads 37 addresses
 
 ```
 00:03 00:12 01:03 0A:07 07:01 06:02 0A:09 0A:08 0A:03 05:02 0A:0A
@@ -70,26 +70,25 @@
 0A:06 00:01 07:02 0A:00
 ```
 
-Не читает `0A:01`, `0A:02`, `0A:05` — вероятно, служебные.
+It does not read `0A:01`, `0A:02`, `0A:05` — probably service ones.
 
-## Запись panel-full.bin (root, 18:05–18:10)
+## panel-full.bin capture (root, 18:05–18:10)
 
-В этой записи (800 сообщений) зафиксированы: старт панели (`14 01`,
-`16 11 00`, `1A`), правка **Pd** (`09 00 01 3F`, затем возврат
-`09 00 40` и корректный `09 00 01 40`) и **Transpose** (`01 03 41` →
-`01 03 40`). Ответ на каждую запись — `7E 00 66 F7`.
+This capture (800 messages) recorded: panel startup (`14 01`,
+`16 11 00`, `1A`), editing **Pd** (`09 00 01 3F`, then return
+`09 00 40` and correct `09 00 01 40`) and **Transpose** (`01 03 41` →
+`01 03 40`). Response to each write — `7E 00 66 F7`.
 
-Остальные поля (Volume Guitar/Synth/Track, Velocity Table MIDI, флаги и
-прочее) снимались до этой записи — они есть в `captures/panel-usb.bin`,
-`captures/panel-xvfb2.log` и `captures/panel-snapshot2.log`, но в
-`panel-full.bin` не попали: на клики по маленьким стрелкам ушло время,
-запись закончилась раньше.
+The remaining fields (Volume Guitar/Synth/Track, Velocity Table MIDI, flags and
+others) were captured before this recording — they are in `captures/archive/panel-usb.bin`,
+`captures/archive/panel-xvfb2.log` and `captures/archive/panel-snapshot2.log`, but did not make it into
+`panel-full.bin`: clicking small arrows took time, and the recording ended earlier.
 
-## Запись panel-full2.bin (root, 18:17–18:27): один проход по полям
+## panel-full2.bin capture (root, 18:17–18:27): one pass over the fields
 
-Под этой записью панель в Xvfb прошла:
+Under this capture the panel in Xvfb went through:
 
-| Поле | Адрес | Кадры |
+| Field | Address | Frames |
 |---|---|---|
 | Volume Guitar | `01:02` | `08` → `09` |
 | Volume Synth | `02:02` | `03` → `04` |
@@ -113,21 +112,20 @@
 | Open Tuning | `05:00` | `01` → `00` |
 | Tap Mode | `06:00` | `01` → `00` |
 
-Возвраты значений тоже попали в запись (`01 03 40`, `01 04 02`, `02 04 02`,
-`03 04 02`, `07 02 02`) — их шёл `yrg-control param set`, а не панель.
-Старт панели в записи: `14 01`, `16 11 00`, `1A`.
+Value returns also got into the capture (`01 03 40`, `01 04 02`, `02 04 02`,
+`03 04 02`, `07 02 02`) — they were sent by `yrg-control param set`, not the panel.
+Panel startup in the capture: `14 01`, `16 11 00`, `1A`.
 
-## Чего не хватает в слепке
+## What is missing from the snapshot
 
-- **Track #** (`04:01`) — клики по полю/стрелке не дали записи.
-- **Whammy Range** (`07:02`), **PS** (`09:01`), **od** (`0A:09`) — не
-  подтверждены записью (в `panel-full2.bin` есть только `07 02 02` —
-  это возврат через CLI, а не панель).
-- **Переключатели Guitar/Synth/You Rock** (верхний левый блок) — не
-  проверялись.
-- **Show MIDI Config** — клик не дал ни одного кадра; вероятно, это только
-  локальное окно диагностики.
-- **Save Preset** в Xvfb не дал кадров (кнопка, похоже, активна только при
-  изменениях); его кадры подтверждены ранее в `sweep4/sweep5`.
-- Суб-индексы String Gain (струны 1–5) и Custom Tuning (sub 01–08) не
-  пройдены.
+- **Track #** (`04:01`) — clicks on the field/arrow produced no writes.
+- **Whammy Range** (`07:02`), **PS** (`09:01`), **od** (`0A:09`) — not
+  confirmed by a write (in `panel-full2.bin` there is only `07 02 02` —
+  that is a return via CLI, not the panel).
+- **Guitar/Synth/You Rock switches** (top-left block) — not tested.
+- **Show MIDI Config** — the click produced no frames; probably it is only a
+  local diagnostic window.
+- **Save Preset** in Xvfb produced no frames (the button seems active only when
+  there are changes); its frames were confirmed earlier in `sweep4/sweep5`.
+- Sub-indexes of String Gain (strings 1–5) and Custom Tuning (sub 01–08) were not
+  walked.

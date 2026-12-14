@@ -1,70 +1,69 @@
-# Как снять протокол официального приложения
+# How to capture the official application protocol
 
-## Что уже известно
+## What is already known
 
-- У YRG-1000 нет вендорского USB-интерфейса: в дампе только AudioControl
-  (`1/1/0`) и MIDIStreaming (`1/3/0`), оба на `snd-usb-audio`.
-- Значит, официальная панель управления общается с гитарой обычными MIDI-
-  сообщениями (SysEx или CC) через тот же порт, что виден как
+- The YRG-1000 has no vendor USB interface: the dump contains only AudioControl
+  (`1/1/0`) and MIDIStreaming (`1/3/0`), both on `snd-usb-audio`.
+- Therefore the official control panel talks to the guitar using ordinary MIDI
+  messages (SysEx or CC) over the same port that appears as
   `iii You Rock Guitar V0.00 MIDI`.
-- Номера параметров, структура SysEx и контрольная сумма публично не
-  документированы. Их нельзя выдумывать: панель в `yrg-control` шлёт только те
-  сообщения, которые есть в профиле, а профиль собирается из перехвата.
+- Parameter numbers, SysEx structure and checksum are not publicly
+  documented. They must not be invented: the panel in `yrg-control` sends only those
+  messages that are in the profile, and the profile is assembled from captures.
 
-## Способ A: перехват USB (основной)
+## Method A: USB capture (primary)
 
-Работает независимо от того, как приложение внутри выбирает порт.
+Works regardless of how the application selects the port internally.
 
 ```sh
 sudo modprobe usbmon
-lsusb -t                                  # найти адрес гитары, например 1.4
+lsusb -t                                  # find the guitar address, e.g. 1.4
 sudo tshark -i usbmon1 -Y 'usb.device_address == 4' \
      -T fields -e frame.time_relative -e usb.capdata -e usb.endpoint_address
 ```
 
-Ограничьте фильтр направлением: данные от хоста к устройству — это команды
-панели, обратное направление — ответы и ноты.
+Limit the filter by direction: data from host to device are panel commands,
+the reverse direction are replies and notes.
 
-Порядок действий:
+Steps:
 
-1. Запустить `tshark` и начать запись в файл.
-2. Запустить официальную панель (Windows, Wine или виртуальная машина с
-   пробросом USB).
-3. Менять **один** параметр за раз: громкость зоны, транспонирование, таблицу
-   velocity, номер MIDI-канала.
-4. Остановить запись, сохранить.
+1. Start `tshark` and begin recording to a file.
+2. Start the official panel (Windows, Wine, or a VM with USB passthrough).
+3. Change **one** parameter at a time: zone volume, transpose, velocity
+   table, MIDI channel number.
+4. Stop recording, save.
 
-Панель может слать не одно сообщение, а пачку: сначала запрос состояния,
-потом установку. Это нормально — профиль умеет хранить последовательность.
+The panel may send not one message but a burst: first a state query,
+then the setting. That is normal — the profile can store a sequence.
 
-## Способ B: ALSA-виртуальный порт
+## Method B: ALSA virtual port
 
-Если приложение запускается под Wine и видит ALSA-порты:
+If the application runs under Wine and sees ALSA ports:
 
 ```sh
 sudo modprobe snd-virmidi
-aconnect -l                       # найти клиента Virtual Raw MIDI
-aseqdump -p <virtual>:1           # печатать всё, что пишут в порт
-aconnect <virtual>:1 <yrg>:0      # переслать дальше в гитару
+aconnect -l                       # find the Virtual Raw MIDI client
+aseqdump -p <virtual>:1           # print everything written to the port
+aconnect <virtual>:1 <yrg>:0      # forward it on to the guitar
 ```
 
-В списке MIDI-выходов приложения выбирается виртуальный порт, `aseqdump`
-показывает сообщения, `aconnect` доставляет их в гитару.
+Select the virtual port in the application's MIDI output list, `aseqdump`
+shows the messages, `aconnect` delivers them to the guitar.
 
-## Как превратить перехват в профиль
+## How to turn a capture into a profile
 
-1. Разобрать запись на отдельные сообщения — `yrg-control monitor --jsonl`
-   пишет готовый JSONL, если снимать трафик через ALSA.
-2. Для каждого параметра определить: CC (`B0 cc vv`) это или SysEx
+1. Parse the recording into individual messages — `yrg-control monitor --jsonl`
+   writes ready JSONL if traffic is captured via ALSA.
+2. For each parameter determine whether it is CC (`B0 cc vv`) or SysEx
    (`F0 ... F7`).
-3. Записать параметр в профиль:
+3. Record the parameter in the profile:
 
 ```json
 {"id": "synth_volume", "label": "Synth volume", "type": "cc",
  "channel": 1, "cc": 7, "min": 0, "max": 127, "default": 100}
 ```
 
-или для SysEx, где значение подставляется в шаблон:
+or for SysEx, where the value is substituted into a template:
 
 ```json
 {"id": "velocity_table", "label": "Velocity table", "type": "sysex",
@@ -72,186 +71,185 @@ aconnect <virtual>:1 <yrg>:0      # переслать дальше в гита�
  "min": 0, "max": 5, "default": 0}
 ```
 
-Слоты: `{v}` — один 7-битный байт, `{v14}` — два, `{v21}` — три. Ровно один
-слот на шаблон.
+Slots: `{v}` — one 7-bit byte, `{v14}` — two, `{v21}` — three. Exactly one
+slot per template.
 
-4. Проверить: `./yrg-control set --profile profiles/yours.json --param synth_volume --value 90`
-   с подключённой гитарой и убедиться, что меняется именно нужный параметр.
+4. Verify: `./yrg-control set --profile profiles/yours.json --param synth_volume --value 90`
+   with the guitar connected and make sure the right parameter changes.
 
-## Ограничения
+## Limitations
 
-- Панель может не запускаться под Wine (зависит от .NET/драйверов) — тогда
-  остаётся Windows в виртуальной машине с пробросом USB или отдельный ПК с
-  аппаратным MIDI-монитором.
-- Обновление прошивки в этот набор не входит: перехватывать и повторять
-  команды режима загрузки нельзя, это риск превратить инструмент в кирпич.
-- Снятые сообщения проверяйте по одному: неизвестный SysEx может изменить
-  настройки, которые придётся возвращать вручную.
+- The panel may fail to start under Wine (depends on .NET/drivers) — then
+  Windows in a VM with USB passthrough or a separate PC with a
+  hardware MIDI monitor remains.
+- Firmware updates are not part of this toolkit: intercepting and repeating
+  bootloader commands must not be done, it risks bricking the instrument.
+- Check captured messages one by one: an unknown SysEx may change
+  settings that you will have to restore manually.
 
-## Протокол конфигурации YRG (перехвачено usbmon, проверено на устройстве)
+## YRG configuration protocol (captured with usbmon, verified on the device)
 
-Транспорт: панель `YRG_App` под Wine держит ALSA sequencer (клиент `WINE midi
-driver`), подписанный на порт гитары `28:0`. Байты — обычные MIDI-SysEx,
-доходящие до bulk-эндпоинтов `0x01` (out) и `0x82` (in).
+Transport: the `YRG_App` panel under Wine holds an ALSA sequencer (client `WINE midi
+driver`) subscribed to the guitar port `28:0`. Bytes are ordinary MIDI SysEx,
+reaching the bulk endpoints `0x01` (out) and `0x82` (in).
 
-Заголовок всех сообщений: `F0 00 01 67`. Команда — следующий байт.
+Header of all messages: `F0 00 01 67`. The command is the next byte.
 
-### Чтение параметра
+### Reading a parameter
 
 ```
 F0 00 01 67 10 <page> <index> F7
 ```
 
-Ответ (8 байт данных, затем контрольная сумма):
+Reply (8 data bytes, then a checksum):
 
 ```
 F0 00 01 67 7B <page> <index> <b0 b1 b2 b3 b4 b5 b6 b7> <chk> F7
 ```
 
-Контрольная сумма: `chk = sum(байты после F0 до chk) & 0x7F`. Проверено на
-всех 48 ответах из дампа и на живом устройстве.
+Checksum: `chk = sum(bytes after F0 up to chk) & 0x7F`. Verified on
+all 48 replies from the dump and on the live device.
 
-Чтение подтверждено: `yrg-control param get 0x00 0x01` вернул
-`01 63 00 00 00 00 00 00` — то же, что отдаёт панели (0x63 = 99, номер пресета).
+Reading confirmed: `yrg-control param get 0x00 0x01` returned
+`01 63 00 00 00 00 00 00` — the same as given to the panel (0x63 = 99, preset number).
 
-### Прочие команды панели
-
-```
-F0 00 01 67 00 01 <preset> F7   выбор пресета (в дампе 0x63 = 99)
-F0 00 01 67 00 10 F7            применить изменение (приходит после записи и Save)
-F0 00 01 67 7E 00 66 F7         ответ-подтверждение устройства
-F0 00 01 67 02 02 <preset> F7   сохранение пресета — НЕ СУЩЕСТВУЕТ:
-                                ни в одном захвате панели не встречается
-```
-
-### Наблюдённые параметры (page:index)
+### Other panel commands
 
 ```
-00:01  номер пресета (0x63 = 99)
-01:00..01:04, 02:00..02:04, 03:01..03:05, 04:01..04:02   блоки режимов/звука
-05:00..05:02, 05:20[0..8]   струны: усиление и пользовательский строй
-                            (05:20 = 40 45 50 55 59 64 — полутоны строя)
-06:00..06:02   громкость/скорость
-07:00..07:02   громкость/транспонирование
-08:00..08:01, 09:00..09:01   прочее
-0A:00..0A:0A   таблицы (в т.ч. 06 06 06 06 06 06 и 09 09 09 09 09 09)
+F0 00 01 67 00 01 <preset> F7   preset selection (in dump 0x63 = 99)
+F0 00 01 67 00 10 F7            apply a change (arrives after a write and Save)
+F0 00 01 67 7E 00 66 F7         device acknowledgment reply
+F0 00 01 67 02 02 <preset> F7   preset save — DOES NOT EXIST:
+                                not seen in any panel capture
 ```
 
-Значения читаются командой `yrg-control dump`, они же сохраняются в JSON.
-
-### Запись параметра (подтверждено захватом панели)
+### Observed parameters (page:index)
 
 ```
-F0 00 01 67 <page> <index> <value…> F7   запись значения
-F0 00 01 67 00 10 F7                     применить/подтвердить изменение
+00:01  preset number (0x63 = 99)
+01:00..01:04, 02:00..02:04, 03:01..03:05, 04:01..04:02   mode/sound blocks
+05:00..05:02, 05:20[0..8]   strings: gain and custom tuning
+                            (05:20 = 40 45 50 55 59 64 — tuning semitones)
+06:00..06:02   volume/speed
+07:00..07:02   volume/transpose
+08:00..08:01, 09:00..09:01   other
+0A:00..0A:0A   tables (incl. 06 06 06 06 06 06 and 09 09 09 09 09 09)
 ```
 
-Адресация записи совпадает с чтением: `page`/`index` те же. Раньше
-казалось, что запись адресуется одним байтом — это была пара `page=00,
-index=<param>` глобальных настроек.
+Values are read with `yrg-control dump`, and they are also saved to JSON.
 
-Проверено: `00 02 41` заставил гитару выдать `B0 07 41` (CC7 = 65) и
-подтверждение `7E 00 66 F7`; запись `00 02 40` вернула CC7 = 64. То есть
-`param 0x02` — громкость, и устройство эхом дублирует её обычным CC.
-
-Сохранение и выбор пресета:
+### Writing a parameter (confirmed by panel capture)
 
 ```
-F0 00 01 67 00 01 <n> F7   выбрать пресет (подтверждено)
-F0 00 01 67 <page> <index> <value…> F7 + F0 00 01 67 00 10 F7   Save Preset (подтверждено)
-F0 00 01 67 02 02 <n> F7   сохранение во флеш — такой команды нет
-B<n> 7B 00 … B<n> 79 00    паника по 16 каналам = коммит рабочей копии во флеш
+F0 00 01 67 <page> <index> <value…> F7   write a value
+F0 00 01 67 00 10 F7                     apply/confirm the change
 ```
 
-Кнопка **Save Preset** отправляет только изменённые поля и `00 10`; кадр
-`02 02 <n>` не встречался ни разу (см. `sweep4.md`, `sweep5.md`).
+Write addressing matches reading: `page`/`index` are the same. Earlier
+it seemed that writing is addressed by one byte — that was the pair `page=00,
+index=<param>` of global settings.
 
-Сохраняет во флеш не Save, а **паника**: `B<n> 7B 00` (All Notes Off) и
-`B<n> 79 00` (Reset All Controllers) по всем 16 каналам. Устройство по ней
-коммитит рабочую копию в текущий пресет (проверено: значение 97 пережило
-выключение питания и осталось после включения). Панель шлёт эту панику при
-выходе QUIT — поэтому после закрытия панели правки сохраняются.
+Verified: `00 02 41` made the guitar emit `B0 07 41` (CC7 = 65) and
+acknowledgment `7E 00 66 F7`; writing `00 02 40` returned CC7 = 64. That is,
+`param 0x02` is volume, and the device echoes it as a normal CC.
 
-Итоговый порядок записи пресета: правка полей + `00 10`, затем паника.
-`preset-store` реализован по неподтверждённой команде и использовать его
-не нужно.
+Saving and selecting a preset:
 
-### Значения
+```
+F0 00 01 67 00 01 <n> F7   select preset (confirmed)
+F0 00 01 67 <page> <index> <value…> F7 + F0 00 01 67 00 10 F7   Save Preset (confirmed)
+F0 00 01 67 02 02 <n> F7   save to flash — no such command
+B<n> 7B 00 … B<n> 79 00    panic on 16 channels = commit working copy to flash
+```
 
-Ответ содержит 7 байт данных (не 8): например `00:01 -> 63 00 00 00 00 00 00`,
-где `0x63` = 99 — номер текущего пресета. Ответы `7E 00 66 F7` — подтверждения
-без данных.
+The **Save Preset** button sends only changed fields and `00 10`; frame
+`02 02 <n>` has never been seen (see `sweep4.md`, `sweep5.md`).
 
-## Карта параметров (page:index)
+What saves to flash is not Save but the **panic**: `B<n> 7B 00` (All Notes Off) and
+`B<n> 79 00` (Reset All Controllers) on all 16 channels. Upon it the device
+commits the working copy to the current preset (verified: value 97 survived
+power off and remained after power on). The panel sends this panic on
+QUIT — that is why after closing the panel edits are saved.
 
-Скан всех адресов `page 0..0A × index 0..12` дал 39 отвечающих параметров.
-Статус: **значение** — совпало с числом на панели; **гипотеза** — совпадает по
-смыслу, но однозначно не подтверждено; **?** — адрес отвечает, назначение
-неизвестно.
+Final preset save order: edit fields + `00 10`, then panic.
+`preset-store` is implemented from an unconfirmed command and should not be used.
 
-| адрес | имя | значение | статус |
+### Values
+
+The reply contains 7 data bytes (not 8): e.g. `00:01 -> 63 00 00 00 00 00 00`,
+where `0x63` = 99 is the current preset number. Replies `7E 00 66 F7` are
+acknowledgments without data.
+
+## Parameter map (page:index)
+
+A scan of all addresses `page 0..0A × index 0..12` yielded 39 responding parameters.
+Status: **value** — matched the number on the panel; **hypothesis** — matches
+in meaning but not unambiguously confirmed; **?** — the address responds, purpose
+unknown.
+
+| address | name | value | status |
 |---|---|---|---|
-| 00:01 | preset_number | 0x63 = 99 | значение |
-| 01:02 | volume_guitar | 11 | значение |
-| 02:02 | volume_synth | 5 → 6 | значение, подтверждено diff-ом панели |
-| 04:01 | track_number | 0x4A = 74 (панель: 75) | значение |
-| 04:02 | volume_track | 11 | значение |
-| 06:02 | velocity | 0x64 = 100 | значение |
-| 09:00 | modulation_depth | 0x40 = 64 | значение |
-| 09:01 | modulation_speed | 0x20 = 32 | значение |
-| 0A:0A | string_gain | 09×6 | значение |
-| 05:20[n] | custom_tuning | 28 2D 32 37 3B 40 = 40,45,50,55,59,64 (стандартный строй E2..E4) | гипотеза |
-| 07:01 | bend_slide_range | 2 | гипотеза |
-| 07:02 | bend_whammy_range | 2 | гипотеза |
-| 03:01 | patch_number | 0x62 = 98 | гипотеза |
-| 0A:00 | hammer_decay | 6 | гипотеза |
+| 00:01 | preset_number | 0x63 = 99 | value |
+| 01:02 | volume_guitar | 11 | value |
+| 02:02 | volume_synth | 5 → 6 | value, confirmed by panel diff |
+| 04:01 | track_number | 0x4A = 74 (panel: 75) | value |
+| 04:02 | volume_track | 11 | value |
+| 06:02 | velocity | 0x64 = 100 | value |
+| 09:00 | modulation_depth | 0x40 = 64 | value |
+| 09:01 | modulation_speed | 0x20 = 32 | value |
+| 0A:0A | string_gain | 09×6 | value |
+| 05:20[n] | custom_tuning | 28 2D 32 37 3B 40 = 40,45,50,55,59,64 (standard tuning E2..E4) | hypothesis |
+| 07:01 | bend_slide_range | 2 | hypothesis |
+| 07:02 | bend_whammy_range | 2 | hypothesis |
+| 03:01 | patch_number | 0x62 = 98 | hypothesis |
+| 0A:00 | hammer_decay | 6 | hypothesis |
 | 00:03, 00:12, 01:00, 01:01, 01:03, 01:04, 02:00, 02:01, 02:04, 03:04, 03:05, 05:00, 05:01, 05:02, 06:00, 07:00, 08:00, 08:01, 0A:01, 0A:02, 0A:03, 0A:05, 0A:06, 0A:07, 0A:08, 0A:09 | — | ? |
 
-Не найдены адреса для: громкости Global Settings (64), HP, HE, ES, CF, LH, RS,
-таблиц velocity (2/3/3), od и transpose. Скорее всего они лежат в
-неизвестных адресах выше либо кодируются флагами внутри известных блоков.
+No addresses were found for: Global Settings volume (64), HP, HE, ES, CF, LH, RS,
+velocity tables (2/3/3), od and transpose. Most likely they are among the
+unknown addresses above or encoded as flags inside known blocks.
 
-### Как добить неизвестные адреса
+### How to pin down the unknown addresses
 
-Команда `yrg-control diff` сравнивает два дампа:
+The `yrg-control diff` command compares two dumps:
 
 ```
 ./yrg-control dump -o before.json
-# изменить ровно одно поле в панели и нажать Get Preset
+# change exactly one field in the panel and click Get Preset
 ./yrg-control dump -o after.json
 ./yrg-control diff before.json after.json
 ```
 
-Одна правка — одна строка с адресом. Так за один проход закрываются все
-неизвестные поля без догадок.
+One edit — one line with the address. This way all unknown fields are closed
+in one pass without guessing.
 
-### Пространство записи (00 <param> <value> F7)
+### Write space (00 <param> <value> F7)
 
-| param | смысл | подтверждение |
+| param | meaning | confirmation |
 |---|---|---|
-| 01 | выбор пресета | в дампе панели: `00 01 63` перед чтением |
-| 02 | громкость (Global Settings) | запись `00 02 41` → гитара выдала `B0 07 41` |
-| 10 | применить | ack после каждой правки |
+| 01 | preset selection | in panel dump: `00 01 63` before reading |
+| 02 | volume (Global Settings) | writing `00 02 41` → guitar emitted `B0 07 41` |
+| 10 | apply | ack after each edit |
 
-Эти адреса не читаются командами `10 page index`: `00:02` отвечает `00`,
-поэтому громкость берётся только записью и эхом CC7.
+These addresses are not readable by `10 page index` commands: `00:02` responds `00`,
+so volume is obtained only by writing and the CC7 echo.
 
-### Живой просмотр
+### Live view
 
 ```
-./yrg-control watch            # печатает изменения адресов по мере правки полей
+./yrg-control watch            # prints address changes as fields are edited
 ```
 
-Меняйте поля в панели по одному — `watch` сам покажет, какой адрес изменился.
-Так оставшиеся безымянные адреса подписываются за один проход.
+Change fields in the panel one at a time — `watch` will show which address changed.
+That way the remaining unnamed addresses get labelled in one pass.
 
-### Шум в потоке чтения
+### Noise in the read stream
 
-Когда панель одновременно опрашивает инструмент, часть ответов приходит
-усечённой (один байт вместо семи). `watch` теперь отбрасывает ответы другой
-длины и печатает значение только после двух совпавших опросов подряд, поэтому
-в выводе остаются настоящие правки.
+When the panel is polling the instrument at the same time, some replies arrive
+truncated (one byte instead of seven). `watch` now discards replies of another
+length and prints a value only after two matching polls in a row, so
+real edits remain in the output.
 
-Подтверждено этим способом: `0A:0A` — String Gain по струнам (правка одной
-струны 9 → 10 отразилась как `09 09 09 09 0A 09`); `07:02` изменился 02 → 01
-при правке Bend.
+Confirmed this way: `0A:0A` — String Gain per string (editing one
+string 9 → 10 showed as `09 09 09 09 0A 09`); `07:02` changed 02 → 01
+when editing Bend.

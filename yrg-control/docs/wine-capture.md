@@ -1,81 +1,81 @@
-# Перехват трафика официальной панели
+# Capturing official panel traffic
 
-## Сначала важное про «Wine с пробросом USB»
+## First, important about "Wine with USB passthrough"
 
-Wine не работает с USB-устройствами напрямую: Windows-приложение внутри Wine
-видит MIDI-порты через ALSA. Поэтому «проброс USB» для панели под Wine не нужен
-и обычно означает одно из двух:
+Wine does not work with USB devices directly: a Windows application inside Wine
+sees MIDI ports via ALSA. Therefore "USB passthrough" is not needed for the panel under Wine
+and usually means one of two things:
 
-- **Панель идёт через ALSA на этой же машине.** Гитара остаётся в хосте,
-  `lsusb` её видит, usbmon на шине 1 снимает всё, что панель шлёт. Этот путь и
-  описан ниже, он рабочий.
-- **Гитара проброшена в виртуальную машину с Windows.** Тогда хост устройство
-  теряет, `lsusb` его не показывает, и usbmon на хосте не увидит ничего. Снимать
-  пришлось бы внутри гостя (USBPcap + Wireshark), а конвертера pcap в профиль в
-  наборе нет. Проще запустить панель под Wine нативно.
+- **The panel goes through ALSA on the same machine.** The guitar stays on the host,
+  `lsusb` sees it, usbmon on bus 1 captures everything the panel sends. This path is
+  described below, and it works.
+- **The guitar is passed through to a Windows VM.** Then the host loses the device,
+  `lsusb` does not show it, and usbmon on the host will see nothing. Capture would
+  have to be done inside the guest (USBPcap + Wireshark), and there is no pcap-to-profile
+  converter in the toolkit. It is simpler to run the panel under Wine natively.
 
-Проверка, что вы в первом случае: `lsusb` показывает `21f3:1001`, а
-`aconnect -l` (или `/proc/asound/seq/clients`) — клиента `iii You Rock Guitar`.
+Check that you are in the first case: `lsusb` shows `21f3:1001`, and
+`aconnect -l` (or `/proc/asound/seq/clients`) shows the `iii You Rock Guitar` client.
 
-## Шаг 1. Включить usbmon
+## Step 1. Enable usbmon
 
 ```sh
 sudo modprobe usbmon
-mount | grep debug        # debugfs должен быть смонтирован в /sys/kernel/debug
+mount | grep debug        # debugfs must be mounted at /sys/kernel/debug
 ```
 
-Если debugfs не смонтирован:
+If debugfs is not mounted:
 
 ```sh
 sudo mount -t debugfs none /sys/kernel/debug
 ```
 
-## Шаг 2. Убедиться, что устройство найдено
+## Step 2. Ensure the device is found
 
 ```sh
 ./tools/usbmon-capture.py --list
 ```
 
-В списке должна быть строка `21f3:1001  bus 1 dev 4  iii You Rock Guitar V0.00`.
+The list should contain the line `21f3:1001  bus 1 dev 4  iii You Rock Guitar V0.00`.
 
-## Шаг 3. Запустить запись
+## Step 3. Start recording
 
-В отдельном терминале, оставить работать:
+In a separate terminal, leave it running:
 
 ```sh
 sudo ./tools/usbmon-capture.py --vidpid 21f3:1001 -o capture.jsonl
 ```
 
-Скрипт печатает разобранные MIDI-сообщения по мере поступления: `->` от панели
-к гитаре, `<-` ответы. Файл `capture.jsonl` пишется сразу, строки не теряются
-при Ctrl+C.
+The script prints parsed MIDI messages as they arrive: `->` from the panel
+to the guitar, `<-` replies. The file `capture.jsonl` is written immediately, lines are not lost
+on Ctrl+C.
 
-Права: файл принадлежит root.
+Permissions: the file is owned by root.
 
 ```sh
 sudo chown "$USER": capture.jsonl
 ```
 
-## Шаг 4. Работать с панелью по одному параметру
+## Step 4. Work with the panel one parameter at a time
 
-Запустить панель (Wine), менять **один** параметр за раз и записывать порядок
-действий в блокнот. Пример:
+Start the panel (Wine), change **one** parameter at a time and record the order
+of actions in a notepad. Example:
 
 ```
-1. громкость гитарной зоны: 100 -> 80 -> 60
-2. транспонирование: 0 -> +2
-3. MIDI-канал: 1 -> 5
-4. таблица velocity: 2 -> 3
+1. guitar zone volume: 100 -> 80 -> 60
+2. transpose: 0 -> +2
+3. MIDI channel: 1 -> 5
+4. velocity table: 2 -> 3
 ```
 
-Без этой расшифровки профиль получится из безымянных `CC 7`, `CC 10` и SysEx.
+Without this legend the profile will come out as nameless `CC 7`, `CC 10` and SysEx.
 
-Важно: панель при старте обычно шлёт пачку «прочитать всё». Эта пачка попадёт
-в начало записи; её можно отбросить флагом `--skip`, если она мешает.
+Important: on startup the panel usually sends a "read everything" burst. This burst will get
+into the start of the recording; it can be skipped with the `--skip` flag if it gets in the way.
 
-## Шаг 5. Остановить и собрать профиль
+## Step 5. Stop and assemble a profile
 
-Ctrl+C в терминале с записью, затем:
+Ctrl+C in the recording terminal, then:
 
 ```sh
 ./tools/capture-to-profile.py capture.jsonl \
@@ -83,39 +83,39 @@ Ctrl+C в терминале с записью, затем:
     --out profiles/yrg-panel.json
 ```
 
-Утилита:
+The utility:
 
-- берёт только направление «хост → устройство»;
-- игнорирует ноты (они не настройки);
-- собирает найденные CC в параметры с диапазоном и последним значением;
-- SysEx, program change и служебные CC (120/121/123–127) выносит в действия;
-- печатает статистику: сколько записей, сколько CC и SysEx нашлось.
+- takes only the "host → device" direction;
+- ignores notes (they are not settings);
+- collects found CCs into parameters with a range and last value;
+- puts SysEx, program change and service CCs (120/121/123–127) into actions;
+- prints statistics: how many records, how many CC and SysEx were found.
 
-## Шаг 6. Проверить и переименовать
+## Step 6. Verify and rename
 
-1. Открыть профиль, сопоставить `cc007_ch1` с реальным регулятором из блокнота,
-   поправить `label` и `min`/`max`, если реальный диапазон уже 0–127.
-2. Проверить отправку:
+1. Open the profile, match `cc007_ch1` with the real control from the notepad,
+   fix `label` and `min`/`max` if the real range is already 0–127.
+2. Check sending:
 
 ```sh
 ./yrg-control set --profile profiles/yrg-panel.json --param cc007_ch1 --value 80 --dry-run
 ./yrg-control set --profile profiles/yrg-panel.json --param cc007_ch1 --value 80
 ```
 
-3. Сравнить поведение гитары с тем, что делала панель. Если параметр не
-   сработал — возможно, панель шлёт не одиночный CC, а пару CC (MSB/LSB) или
-   SysEx; посмотрите запись вокруг этого места в `capture.jsonl`.
+3. Compare the guitar behaviour with what the panel did. If the parameter does not
+   work — perhaps the panel sends not a single CC but a pair of CCs (MSB/LSB) or
+   SysEx; look at the recording around that spot in `capture.jsonl`.
 
-## Если панель не запускается под Wine
+## If the panel does not start under Wine
 
-Тогда остаётся Windows в виртуальной машине с пробросом USB — но снимать
-придётся внутри гостя (USBPcap/Wireshark), и полученный pcap нужно будет
-конвертировать в MIDI-поток отдельно. Этот путь в наборе не реализован: проще
-добиться работы панели под Wine, хотя бы в режиме «панель видит MIDI-порт».
+Then Windows in a VM with USB passthrough remains — but capture would have to be done
+inside the guest (USBPcap/Wireshark), and the resulting pcap would need to be
+converted into a MIDI stream separately. This path is not implemented in the toolkit: it is simpler
+to get the panel working under Wine, at least in the "panel sees the MIDI port" mode.
 
-## Что не делать
+## What not to do
 
-- Не перехватывать и не повторять команды обновления прошивки: ошибка в
-  последовательности может превратить инструмент в кирпич.
-- Не отправлять незнакомые SysEx «на всякий случай»: часть команд меняет
-  настройки, которые потом придётся возвращать вручную.
+- Do not intercept and repeat firmware update commands: an error in
+  the sequence can brick the instrument.
+- Do not send unfamiliar SysEx "just in case": some commands change
+  settings that you will then have to restore manually.

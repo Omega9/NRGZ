@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="logo.png">resources/logo.png</file>
+        <file alias="up.png">resources/up.png</file>
+        <file alias="down.png">resources/down.png</file>
+    </qresource>
+</RCC>

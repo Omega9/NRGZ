@@ -1,27 +1,27 @@
-# Проход по неизвестным полям (порядок обязателен)
+# Sweep of unknown fields (order is mandatory)
 
-Захват: `sudo timeout 900 cat /sys/kernel/debug/usb/usbmon/1u > ~/GIT/NRGZ/captures/sweep2.bin`
+Capture: `sudo timeout 900 cat /sys/kernel/debug/usb/usbmon/1u > captures/archive/sweep2.bin`
 
-Числовые поля — менять по одному, в этом порядке, пауза 2–3 секунды,
-один шаг на поле в указанную сторону (на минимуме — вверх).
+Numeric fields — change one at a time, in this order, pause 2–3 seconds,
+one step per field in the given direction (at the minimum — up).
 
-| № | Поле панели | Куда крутить |
+| # | Panel field | Direction |
 |---|---|---|
-| 1 | HP — Hammer pre-delay | вниз |
-| 2 | ES — Trigger sensitivity | вниз |
-| 3 | Hd — Hammer On decay | вниз |
-| 4 | Transpose | вниз |
-| 5 | Velocity table · Guitar | вниз по списку |
-| 6 | Velocity table · Synth | вниз по списку |
-| 7 | Velocity table · MIDI | вниз по списку |
-| 8 | Bend · Sr | вниз |
-| 9 | Bend · br | вниз |
-| 10 | Patch PC | вниз |
-| 11 | Custom Tuning — первая струна | вниз |
+| 1 | HP — Hammer pre-delay | down |
+| 2 | ES — Trigger sensitivity | down |
+| 3 | Hd — Hammer On decay | down |
+| 4 | Transpose | down |
+| 5 | Velocity table · Guitar | down the list |
+| 6 | Velocity table · Synth | down the list |
+| 7 | Velocity table · MIDI | down the list |
+| 8 | Bend · Sr | down |
+| 9 | Bend · br | down |
+| 10 | Patch PC | down |
+| 11 | Custom Tuning — first string | down |
 
-## Отдельный проход: флажки
+## Separate sweep: checkboxes
 
-Состояние меняется только переключением. Порядок:
+The state changes only by toggling. Order:
 
 1. od — Open string damping
 2. HE — Hammer Enable
@@ -31,54 +31,54 @@
 6. Tap Mode
 7. Open Tuning
 
-## Результат (sweep2.bin, сопоставление по времени)
+## Result (sweep2.bin, matching by time)
 
-| № | Поле | Адрес | Кадр |
+| # | Field | Address | Frame |
 |---|---|---|---|
-| 1 | HP | 0A:03 | `06 05` (вектор по струнам) |
+| 1 | HP | 0A:03 | `06 05` (per-string vector) |
 | 2 | ES | 0A:00 | `05` |
 | 3 | Hd | 0A:06 | `05` |
 | 4 | Transpose | 01:03 | `0x3B` |
 | 5 | Velocity · Guitar | 01:04 | `01` |
 | 6 | Velocity · Synth | 02:04 | `02` |
 | 7 | Velocity · MIDI | 03:04 | `02` |
-| 8 | Bend · Sr | 07:01 | `01`, затем `02` |
-| 9 | Bend · br | 07:02 | `02`, затем `01`; рядом `07:00` 01→00 |
+| 8 | Bend · Sr | 07:01 | `01`, then `02` |
+| 9 | Bend · br | 07:02 | `02`, then `01`; nearby `07:00` 01→00 |
 | 10 | Patch | 03:01 | `0x60` |
 | 11 | Custom Tuning | 05:20 | `28 2E 33 38 3C 40` |
 
-Bend · br нельзя опустить с текущего значения — в этот момент панель писала
-`07:00` и `07:02`, это и есть заминка.
+Bend · br cannot be lowered from its current value — at that moment the panel wrote
+`07:00` and `07:02`, and that is the stall.
 
-После прохода (3243–3263) панель ещё раз писала `0A:07..0A:09`, `00:12`,
-`05:00`, `05:02`, `06:00` — это флаги/синхронизация, не числовые поля.
+After the sweep (3243–3263) the panel also wrote `0A:07..0A:09`, `00:12`,
+`05:00`, `05:02`, `06:00` — these are flags/synchronization, not numeric fields.
 
-## Проход 3: флажки (od, HE, CF, LH, RS, Tap Mode, Open Tuning)
+## Sweep 3: checkboxes (od, HE, CF, LH, RS, Tap Mode, Open Tuning)
 
-Захват: `sudo timeout 900 cat /sys/kernel/debug/usb/usbmon/1u > ~/GIT/NRGZ/captures/sweep3.bin`
+Capture: `sudo timeout 900 cat /sys/kernel/debug/usb/usbmon/1u > captures/archive/sweep3.bin`
 
-Каждый флажок переключить один раз, в этом порядке, пауза 2–3 секунды.
-Флажок меняет только состояние 0/1 — в кадре будет `page index 00` или
+Toggle each checkbox once, in this order, pause 2–3 seconds.
+A checkbox changes only the 0/1 state — the frame will contain `page index 00` or
 `page index 01`.
 
-| № | Флажок | Сейчас | После |
+| # | Checkbox | Now | After |
 |---|---|---|---|
-| 1 | od — Open string damping | выкл | вкл |
-| 2 | HE — Hammer Enable | вкл | выкл |
-| 3 | CF — Crossfader Talk | вкл | выкл |
-| 4 | LH — Left Handed Mode | выкл | вкл |
-| 5 | RS — Auto Silence Open Strings | вкл | выкл |
-| 6 | Tap Mode | выкл | вкл |
-| 7 | Open Tuning | выкл | вкл |
+| 1 | od — Open string damping | off | on |
+| 2 | HE — Hammer Enable | on | off |
+| 3 | CF — Crossfader Talk | on | off |
+| 4 | LH — Left Handed Mode | off | on |
+| 5 | RS — Auto Silence Open Strings | on | off |
+| 6 | Tap Mode | off | on |
+| 7 | Open Tuning | off | on |
 
-`Save Preset` не нажимать. После прохода выключить и включить гитару —
-правки в памяти пропадут, пресеты останутся как были.
+Do not press `Save Preset`. After the sweep, turn the guitar off and on —
+edits in memory will be lost, presets will remain as they were.
 
-## Результат (sweep3.bin)
+## Result (sweep3.bin)
 
-Ровно семь кадров, порядок совпал с переключениями:
+Exactly seven frames, the order matched the toggles:
 
-| № | Флажок | Адрес | Кадр |
+| # | Checkbox | Address | Frame |
 |---|---|---|---|
 | 1 | od — Open string damping | 0A:09 | `01` |
 | 2 | HE — Hammer Enable | 0A:08 | `00` |
@@ -88,110 +88,110 @@ Bend · br нельзя опустить с текущего значения �
 | 6 | Tap Mode | 06:00 | `01` |
 | 7 | Open Tuning | 05:00 | `01` |
 
-Значения согласуются с исходными состояниями: HE и CF выключились, LH, Tap
-Mode и Open Tuning включились. Все семь адресов — флаги 0/1.
+The values agree with the initial states: HE and CF were turned off, LH, Tap
+Mode and Open Tuning were turned on. All seven addresses are 0/1 flags.
 
-## Сверка по скриншоту панели (пресет 99)
+## Cross-check against a panel screenshot (preset 99)
 
-| Поле | Панель | В устройстве | Адрес | Вывод |
+| Field | Panel | On device | Address | Conclusion |
 |---|---|---|---|---|
-| Preset | 99 | 0x63 = 99 | 00:01 | совпало |
-| Volume Guitar | 11 | 0x0B = 11 | 01:02 | совпало |
-| Volume Synth | 6 | 0x06 | 02:02 | совпало |
-| Volume Track | 11 | 0x0B | 04:02 | совпало |
-| Track # | 75 | 0x4A = 74 | 04:01 | отображение = raw + 1 |
-| Velocity | 100 | 0x64 | 06:02 | совпало |
-| Pd / PS | 64 / 32 | 0x40 / 0x20 | 09:00 / 09:01 | совпало |
-| Transpose | 0 | 0x40 = 64 | 01:03 | отображение = raw − 64 |
-| Velocity table · Guitar | 2 Soft | 01 | 01:04 | отображение = raw + 1 |
-| Velocity table · Synth | 3 Medium | 02 | 02:04 | отображение = raw + 1 |
-| Velocity table · MIDI | 3 Medium | 02 | 03:04 | отображение = raw + 1 |
-| HP | 5 | 05×6 | 0A:03 | совпало |
-| ES | 6 | 05 | 0A:00 | отображение = raw + 1 |
-| Hd | 6 | 06 | 0A:06 | совпало |
-| String Gain | 10 10 10 10 9 8 | 0A 0A 0A 0A 09 08 | 0A:0A | совпало |
-| Patch PC | 99 | 0x62 = 98 | 03:01 | отображение = raw + 1 |
-| HE / CF | выкл / выкл | 00 / 00 | 0A:08 / 0A:07 | совпало |
-| LH | вкл | 01 | 00:12 | совпало |
-| Tap Mode | вкл | 01 | 06:00 | совпало |
-| Open Tuning | вкл | 01 | 05:00 | совпало |
-| od | вкл | 01 | 0A:09 | совпало |
-| **RS — Auto Silence** | **вкл** | **00** | 05:02 | **расхождение** |
+| Preset | 99 | 0x63 = 99 | 00:01 | matched |
+| Volume Guitar | 11 | 0x0B = 11 | 01:02 | matched |
+| Volume Synth | 6 | 0x06 | 02:02 | matched |
+| Volume Track | 11 | 0x0B | 04:02 | matched |
+| Track # | 75 | 0x4A = 74 | 04:01 | display = raw + 1 |
+| Velocity | 100 | 0x64 | 06:02 | matched |
+| Pd / PS | 64 / 32 | 0x40 / 0x20 | 09:00 / 09:01 | matched |
+| Transpose | 0 | 0x40 = 64 | 01:03 | display = raw − 64 |
+| Velocity table · Guitar | 2 Soft | 01 | 01:04 | display = raw + 1 |
+| Velocity table · Synth | 3 Medium | 02 | 02:04 | display = raw + 1 |
+| Velocity table · MIDI | 3 Medium | 02 | 03:04 | display = raw + 1 |
+| HP | 5 | 05×6 | 0A:03 | matched |
+| ES | 6 | 05 | 0A:00 | display = raw + 1 |
+| Hd | 6 | 06 | 0A:06 | matched |
+| String Gain | 10 10 10 10 9 8 | 0A 0A 0A 0A 09 08 | 0A:0A | matched |
+| Patch PC | 99 | 0x62 = 98 | 03:01 | display = raw + 1 |
+| HE / CF | off / off | 00 / 00 | 0A:08 / 0A:07 | matched |
+| LH | on | 01 | 00:12 | matched |
+| Tap Mode | on | 01 | 06:00 | matched |
+| Open Tuning | on | 01 | 05:00 | matched |
+| od | on | 01 | 0A:09 | matched |
+| **RS — Auto Silence** | **on** | **00** | 05:02 | **mismatch** |
 
-RS проверен: запись `05:02 = 01` сняла галочку в панели (скриншот до/после),
-значит `05:02` — это RS с инверсной логикой: `0` = включено, `1` = выключено.
-Значение возвращено в `00`. Панель обновляет флажок только по «Get Preset»,
-сама по факту записи не перерисовывается.
+RS was checked: writing `05:02 = 01` cleared the checkbox in the panel (before/after screenshot),
+so `05:02` is RS with inverted logic: `0` = enabled, `1` = disabled.
+The value was returned to `00`. The panel updates the checkbox only on "Get Preset";
+it does not redraw itself after a write.
 
-## Сеанс 3 (панель в Xvfb, лог LD_PRELOAD)
+## Session 3 (panel in Xvfb, LD_PRELOAD log)
 
-Подтверждённые записи на железе, каждая с ответом `7E 00 66 F7`:
+Confirmed writes on hardware, each with response `7E 00 66 F7`:
 
-| Поле | Адрес | Записи | Примечание |
+| Field | Address | Writes | Note |
 |---|---|---|---|
-| od — Open string damping | `0A:09` | `01` → `00` → `01` | чекбокс `(56,394)`; клик по надписи не работает |
-| Track # | `04:01` | `01` … `4A`, wrap `4A` → `00` | raw `00`…`4A`, панель `1`…`75` |
-| Whammy Range | `07:02` | `03` при Slide `03`; возврат `02` | вверх блокируется при равен Slide Range |
-| Поле под «You Rock» | `08:01` | `01` → `00` | отображение = raw + 1 |
+| od — Open string damping | `0A:09` | `01` → `00` → `01` | checkbox `(56,394)`; clicking the label does not work |
+| Track # | `04:01` | `01` … `4A`, wrap `4A` → `00` | raw `00`…`4A`, panel `1`…`75` |
+| Whammy Range | `07:02` | `03` with Slide `03`; return `02` | up is blocked when equal to Slide Range |
+| Field under "You Rock" | `08:01` | `01` → `00` | display = raw + 1 |
 
-Служебное: запись `00:01` (preset_number) обнуляет `00:03`
-(`01 03 00 09 00 00 00`) и не подтверждается; `preset-recall` тоже без
-ответа. Program change на пресет 1 восстанавливает оба поля.
-Дамп `snapshot-before.json` после возврата значений — **0 изменений**.
+Misc: writing `00:01` (preset_number) zeroes `00:03`
+(`01 03 00 09 00 00 00`) and is not acknowledged; `preset-recall` also gets no
+response. A program change to preset 1 restores both fields.
+The `snapshot-before.json` dump after returning the values — **0 changes**.
 
-## Сеанс 4 (панель в Xvfb: PS, Slide mode, границы)
+## Session 4 (panel in Xvfb: PS, Slide mode, limits)
 
-| Поле | Адрес | Записи | Вывод |
+| Field | Address | Writes | Conclusion |
 |---|---|---|---|
-| PS — Modulation Speed | `09:01` | `09 01 01 21` → `09 01 01 20` | векторный формат `page index 01 value`, как у Pd |
-| Slide mode | `07:00` | `01` → `00` | радиокнопка Slide рядом с `Sr` |
+| PS — Modulation Speed | `09:01` | `09 01 01 21` → `09 01 01 20` | vector format `page index 01 value`, like Pd |
+| Slide mode | `07:00` | `01` → `00` | Slide radio button next to `Sr` |
 
-Границы на устройстве (RAM, подтверждено чтением):
+Device limits (RAM, confirmed by reading):
 
-| Поле | Принято | Отклонено |
+| Field | Accepted | Rejected |
 |---|---|---|
 | Slide Range `07:01` | `01`…`0C` | `00`, `0D`+ |
-| Whammy Range `07:02` | `02`…`0C` | `0D`+ (для `00` не проверено) |
+| Whammy Range `07:02` | `02`…`0C` | `0D`+ (for `00` not tested) |
 | Transpose `01:03` | `00`…`7F` | — |
 | Velocity `06:02` | `00`…`7F` | — |
 | Patch `03:01` | `00`…`7F` | — |
 
-Whammy не связан со Slide на уровне устройства: при Slide `02` запись
-Whammy `03` принимается, ограничение «≤ Slide Range» — только UI панели.
-Чтение сразу после записи ненадёжно (`param get` даёт `00`) — нужна пауза
-0,7–1 с.
+Whammy is not linked to Slide at the device level: with Slide `02`, writing
+Whammy `03` is accepted; the "≤ Slide Range" constraint is only in the panel UI.
+Reading immediately after writing is unreliable (`param get` returns `00`) — a pause of
+0.7–1 s is needed.
 
-Возврат: Slide `02`, Whammy `02`, Transpose `40`, Velocity `64`, Patch `00`;
-`diff` с эталоном — **0 изменений**.
+Return: Slide `02`, Whammy `02`, Transpose `40`, Velocity `64`, Patch `00`;
+`diff` against the baseline — **0 changes**.
 
-## Сеанс 5 (UI-привязка адресов, записи с Refresh и откатом, 11 адресов)
+## Session 5 (UI mapping of addresses, writes with Refresh and rollback, 11 addresses)
 
-| Адрес | Интерфейс | Координата (root) | Запись | Реакция UI |
+| Address | Interface | Coordinate (root) | Write | UI reaction |
 |---|---|---|---|---|
-| `01:00` | радиокнопка Guitar | `25,127` | `0`/`1` | есть: `0` гасит точку |
-| `01:01` | поле под Guitar | `48,150` | `0`/`1` | есть: меняется цифра |
-| `02:00` | радиокнопка Synth | `101,127` | `0`/`1` | есть |
-| `02:01` | поле под Synth | `124,150` | `0`/`1` | есть |
-| `05:01` | поле под Open Tuning | `124,194` | `0`/`1` | есть |
-| `08:00` | радиокнопка You Rock | `25,171` | `0`/`1` | есть |
-| `08:01` | поле под You Rock | `48,194` | `0`/`1` | есть (отображение = raw + 1) |
-| `0A:01` | нет (векторное поле: 6 значений по струнам) | — | только суб-индексом | нет (AE = 0) |
-| `0A:02` | нет (векторное поле: 6 значений по струнам) | — | только суб-индексом | нет (AE = 0) |
-| `0A:05` | нет | — | не пишется (`04` не меняется) | нет (AE = 0) |
-| `00:03` | нет | — | read-only | нет (AE = 0) |
+| `01:00` | Guitar radio button | `25,127` | `0`/`1` | yes: `0` clears the dot |
+| `01:01` | field under Guitar | `48,150` | `0`/`1` | yes: digit changes |
+| `02:00` | Synth radio button | `101,127` | `0`/`1` | yes |
+| `02:01` | field under Synth | `124,150` | `0`/`1` | yes |
+| `05:01` | field under Open Tuning | `124,194` | `0`/`1` | yes |
+| `08:00` | You Rock radio button | `25,171` | `0`/`1` | yes |
+| `08:01` | field under You Rock | `48,194` | `0`/`1` | yes (display = raw + 1) |
+| `0A:01` | none (vector field: 6 per-string values) | — | only via sub-index | no (AE = 0) |
+| `0A:02` | none (vector field: 6 per-string values) | — | only via sub-index | no (AE = 0) |
+| `0A:05` | none | — | not writable (`04` does not change) | no (AE = 0) |
+| `00:03` | none | — | read-only | no (AE = 0) |
 
-Блок Preset = пары (флаг, значение): Guitar `01:00`/`01:01`,
+The Preset block = (flag, value) pairs: Guitar `01:00`/`01:01`,
 Synth `02:00`/`02:01`, You Rock `08:00`/`08:01`, Open Tuning `05:00`/`05:01`.
 
-Грабли: скалярная запись в вектор `0A:01` пишет `77` и рушит вектор —
-восстанавливать только `F0 00 01 67 0A 01 <sub> 0A F7`; `0A:05` и `00:03`
-запись не принимают. Побочно `05:20` (Custom Tuning) терял второй байт
-(`01`→`00`), восстановлено **program change 1**; итоговый `diff` — 0.
+Gotchas: a scalar write to vector `0A:01` writes `77` and breaks the vector —
+restore only via `F0 00 01 67 0A 01 <sub> 0A F7`; `0A:05` and `00:03`
+do not accept writes. Incidentally `05:20` (Custom Tuning) lost its second byte
+(`01`→`00`), restored by **program change 1**; final `diff` — 0.
 
-## Сеанс 6 (версия прошивки и Track #)
+## Session 6 (firmware version and Track #)
 
-Панель показывает Firmware `1.309`, Library `8`, Serial `YRG_00005812`.
-Track # в панели — `1`…`75` (raw `00`…`4A`) с переходом `4A` → `00`;
-в мануале 1.105 — 35 треков, значит 75 — расширение прошивки 1.309.
-`08:01` — You Rock Scale Type: `1` = второй тип, `0` — первый.
-Возврат значений и `diff` — 0.
+The panel shows Firmware `1.309`, Library `8`, Serial `YRG_00005812`.
+Track # in the panel is `1`…`75` (raw `00`…`4A`) with a wrap `4A` → `00`;
+the 1.105 manual says 35 tracks, so 75 is an extension of firmware 1.309.
+`08:01` — You Rock Scale Type: `1` = second type, `0` — first.
+Returning values and `diff` — 0.

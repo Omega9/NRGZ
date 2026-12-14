@@ -212,9 +212,9 @@ def summarize(records, name="YRG panel (captured)", match="you rock",
         actions.append({"label": f"Program {prog} ch{ch}",
                         "messages": [bytes([0xC0 | (ch - 1), prog]).hex(" ").upper()]})
 
-    notes = ("Черновик собран автоматически из перехвата. "
-             "Названия параметров не определены: сопоставьте CC с реальными "
-             "регуляторами панели и переименуйте.")
+    notes = ("Draft assembled automatically from a capture. "
+             "Parameter names are not determined: match CC numbers to the actual "
+             "panel controls and rename them.")
     prof = {
         "name": name,
         "device": {"match": match},
