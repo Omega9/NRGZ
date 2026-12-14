@@ -72,7 +72,7 @@ PARAMS = [
     (0x02, 0x04, "velocity_table_synth", "value"),
     (0x03, 0x01, "patch_number", "guess"),       # 0x62 = 98, панель показывает 99
     (0x03, 0x04, "velocity_table_midi", "value"),
-    (0x03, 0x05, "unidentified_03_05", "raw"),
+    (0x03, 0x05, "midi_channel", "value"),  # 0..0x13 = канал 1..20,
     (0x04, 0x01, "track_number", "value"),       # 0x4A = 74, панель показывает 75
     (0x04, 0x02, "volume_track", "value"),       # 11 в панели
     (0x05, 0x00, "open_tuning", "flag"),
