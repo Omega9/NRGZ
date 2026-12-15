@@ -1,6 +1,6 @@
 # Maintainer: Nobody Rocks Guitar Zero contributors
 pkgname=nobody-rocks-guitar-zero
-pkgver=0.4.0
+pkgver=0.4.1
 pkgrel=1
 pkgdesc="Qt Widgets control panel for the You Rock Guitar YRG-1000"
 arch=('x86_64')

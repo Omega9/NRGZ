@@ -84,9 +84,13 @@ private:
     void updateTuningRangeHints();
     void updateVelocityCaption(const QString &key, int value);
     void updateWhammyLimit();
-    void sendTuning();
+    void sendTuning(int slot);
     void exportTuningState();
-    void selectCustomTuning();
+    void ensureCustomTuningSlots();
+    int customSlotForValue(int value) const;
+    int chooseCustomSlotForNotes(const QVector<int> &notes, int fallbackSlot) const;
+    void selectCustomTuningSlot(int slot, bool sendNotes);
+    void updateCurrentPresetTuningCache();
     void ensureOpenTuningEnabled();
     void confirmSave();
     void confirmQuit();
@@ -122,6 +126,7 @@ private:
     bool refreshing_ = false;
     bool deviceReady_ = false;
     QVector<int> tuningNotes_;
+    QVector<QVector<int>> customTuningSlots_;
     int tuningShift_ = 0;
     QVector<TuningLibraryEntry> tuningLibraryEntries_;
     QHash<QString, QVector<int>> tuningConflictChoices_;

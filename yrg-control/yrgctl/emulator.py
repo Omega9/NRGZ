@@ -76,6 +76,14 @@ def reply(page, index, values):
             + values + bytes([config.checksum(body), 0xF7]))
 
 
+def custom_tuning_reply(sub, notes):
+    notes = bytes(notes[:6]).ljust(6, b"\x00")
+    payload = bytes([0x01, 0x01, sub & 0x0F]) + notes + b"\x00" * 6
+    body = config.HEADER[1:] + bytes([0x7B, 0x05, 0x20]) + payload
+    return (config.HEADER + bytes([0x7B, 0x05, 0x20])
+            + payload + bytes([config.checksum(body), 0xF7]))
+
+
 class DeviceState:
     """RAM copy, flash presets and the rules that move data between them."""
 
@@ -89,6 +97,8 @@ class DeviceState:
                     self.flash[number] = {tuple(k): list(v) for k, v in params.items()}
         self.current = current
         self.ram = {k: list(v) for k, v in self.flash[current].items()}
+        self.custom_tuning = [[0x28, 0x2D, 0x32, 0x37, 0x3B, 0x40]
+                              for _ in range(9)]
         self.writes = 0
         self.commits = 0
         self._last_commit = 0.0
@@ -161,6 +171,9 @@ class DeviceState:
             return [VERSION]
         if cmd == 0x10 and len(msg) >= 7:
             page, index = msg[5], msg[6]
+            if page == 0x05 and index == 0x20:
+                sub = max(0, min(8, msg[7] if len(msg) >= 8 else 0))
+                return [custom_tuning_reply(sub, self.custom_tuning[sub])]
             return [reply(page, index, self.read(page, index))]
         if cmd == 0x00 and len(msg) >= 6:
             sub = msg[5]
@@ -171,6 +184,11 @@ class DeviceState:
                 self.select(msg[6])
                 return [ACK]
         if cmd == 0x02 and len(msg) >= 7:
+            return [ACK]
+        if len(msg) >= 16 and msg[4] == 0x05 and msg[5] == 0x20:
+            sub = max(0, min(8, msg[6]))
+            self.custom_tuning[sub] = list(msg[7:13])
+            self.writes += 1
             return [ACK]
         if len(msg) >= 7:
             page, index = msg[4], msg[5]

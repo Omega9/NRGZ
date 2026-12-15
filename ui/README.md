@@ -33,8 +33,8 @@ backend instead of the native ALSA transport (useful for testing the
 cross-platform path).
 
 The application version is defined in one place — `project(nobody-rocks-guitar-zero VERSION
-0.4.0 ...)` in `ui/qt/CMakeLists.txt` — and is shown in the window title as
-`Nobody Rocks Guitar Zero v0.4.0`. Bump that single line when releasing a new
+0.4.1 ...)` in `ui/qt/CMakeLists.txt` — and is shown in the window title as
+`Nobody Rocks Guitar Zero v0.4.1`. Bump that single line when releasing a new
 version.
 
 On Linux the binary links dynamically against system Qt6 Widgets/Gui/Core and
@@ -209,9 +209,15 @@ Form notes:
   / `Skip`; `Skip` leaves the conflict in the file. Comments, unknown keys
   and section order are preserved. **Apply** sends the six notes (`05 20`)
   and enables **Open Tuning**: if the section has `open_tuning` (0..64), that
-  built-in tuning number is selected; if `open_tuning` is omitted, custom
-  slot -1 (`Custom tuning 1`) is selected. Manual Custom Tuning edits also
-  enable Open Tuning and select slot -1 so the change is audible. An
+  built-in tuning number is selected; if `open_tuning` is omitted, one of the
+  nine custom slots -1…-9 (`Custom tuning 1…9`) is used. The device keeps the
+  nine custom-tuning slots (`05:20 sub 00..08`) globally, shared by all 99
+  presets, so the panel reuses a slot with identical notes or picks a
+  free/default slot instead of always overwriting slot -1. If all nine slots
+  are occupied, the currently selected custom slot (or slot -1) is
+  overwritten. Manual Custom Tuning edits keep the currently selected custom
+  slot, or allocate a free slot, and enable Open Tuning so the change is
+  audible. An
   extended tuning automatically enables **Extended Custom Tuning**. See
   `ui/tunings.example.ini`. The NRGZ-JSFX bridge reads the same file
   (`--tuning NAME`).

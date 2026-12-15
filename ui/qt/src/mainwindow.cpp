@@ -273,6 +273,7 @@ void MainWindow::initializeUi() {
     }
     tuningNotes_.clear();
     for (SpinBox *spin : tuningSpins_) tuningNotes_.append(spin->value());
+    ensureCustomTuningSlots();
     tuningShift_ = tuningShiftSpin_->value();
 
     velocityCaptions_.insert(QStringLiteral("velocity_table_guitar"), ui->velocityGuitarCaption);
@@ -425,11 +426,29 @@ void MainWindow::bindSpin(const QString &key, SpinBox *spin) {
     spins_.insert(key, spin);
     connect(spin, qOverload<int>(&QSpinBox::valueChanged), this, [this, key](int value) {
         if (applying_) return;
-        if (key == QLatin1String("open_tuning_value") && value < 0) {
-            writeScalar(key, value + 128);
-        } else {
-            writeScalar(key, value);
+        if (key == QLatin1String("open_tuning_value")) {
+            writeScalar(key, value < 0 ? value + 128 : value);
+            const int slot = customSlotForValue(value);
+            if (slot >= 0 && slot < customTuningSlots_.size() &&
+                customTuningSlots_.at(slot).size() >= 6) {
+                applying_ = true;
+                for (int i = 0; i < tuningSpins_.size() && i < 6; ++i) {
+                    tuningNotes_[i] = customTuningSlots_.at(slot).at(i);
+                    QSignalBlocker blocker(tuningSpins_.at(i));
+                    tuningSpins_.at(i)->setValue(tuningNotes_.at(i));
+                }
+                tuningShift_ = 0;
+                {
+                    QSignalBlocker blocker(tuningShiftSpin_);
+                    tuningShiftSpin_->setValue(0);
+                }
+                applying_ = false;
+                updateTuningLabels();
+            }
+            exportTuningState();
+            return;
         }
+        writeScalar(key, value);
     });
 }
 
@@ -956,11 +975,14 @@ void MainWindow::applySelectedTuning() {
     if (entry.hasOpenTuning && entry.openTuning >= 0 && entry.openTuning <= 64) {
         ui->openTuningValueSpin->setValue(entry.openTuning);
         syncOpenTuningCombo(entry.openTuning);
+        updateCurrentPresetTuningCache();
     } else {
-        selectCustomTuning();
+        ensureCustomTuningSlots();
+        const int fallback = customSlotForValue(ui->openTuningValueSpin->value());
+        const int slot = chooseCustomSlotForNotes(tuningNotes_, fallback);
+        selectCustomTuningSlot(slot, true);
     }
     ensureOpenTuningEnabled();
-    sendTuning();
     gtdbSuggestedName_.clear();
     setStatus(QStringLiteral("Applied tuning \"%1\" from library").arg(entry.name));
 }
@@ -1116,9 +1138,11 @@ void MainWindow::applyGtdbNotes(const QVector<int> &notes, const QString &status
     }
     applying_ = false;
     updateTuningLabels();
-    selectCustomTuning();
+    ensureCustomTuningSlots();
+    const int fallback = customSlotForValue(ui->openTuningValueSpin->value());
+    const int slot = chooseCustomSlotForNotes(tuningNotes_, fallback);
+    selectCustomTuningSlot(slot, true);
     ensureOpenTuningEnabled();
-    sendTuning();
     gtdbSuggestedName_ = suggestedName;
     setStatus(statusText);
 }
@@ -1280,38 +1304,110 @@ void MainWindow::updateWhammyLimit() {
     whammySpin_->setMaximum(limit);
 }
 
-void MainWindow::sendTuning() {
+void MainWindow::sendTuning(int slot) {
     QVariantList notes;
     for (int note : tuningNotes_) notes.append(note);
     QMetaObject::invokeMethod(device_, "writeCustomTuning", Qt::QueuedConnection,
+                              Q_ARG(int, std::clamp(slot, 0, 8)),
                               Q_ARG(QVariantList, notes));
     exportTuningState();
+}
+
+void MainWindow::ensureCustomTuningSlots() {
+    QVector<int> standard;
+    for (int i = 0; i < 6; ++i) standard.append(kStandardTuningNotes[i]);
+    while (customTuningSlots_.size() < 9) customTuningSlots_.append(standard);
+    if (customTuningSlots_.size() > 9) customTuningSlots_.resize(9);
+    for (int slot = 0; slot < customTuningSlots_.size(); ++slot) {
+        if (customTuningSlots_.at(slot).size() < 6) {
+            customTuningSlots_[slot] = standard;
+        } else if (customTuningSlots_.at(slot).size() > 6) {
+            customTuningSlots_[slot].resize(6);
+        }
+    }
+}
+
+int MainWindow::customSlotForValue(int value) const {
+    if (value >= -9 && value <= -1) return -value - 1;
+    return -1;
+}
+
+int MainWindow::chooseCustomSlotForNotes(const QVector<int> &notes, int fallbackSlot) const {
+    for (int slot = 0; slot < customTuningSlots_.size(); ++slot) {
+        if (customTuningSlots_.at(slot) == notes) return slot;
+    }
+    QVector<int> standard;
+    for (int i = 0; i < 6; ++i) standard.append(kStandardTuningNotes[i]);
+    for (int slot = 0; slot < customTuningSlots_.size(); ++slot) {
+        if (customTuningSlots_.at(slot) == standard) return slot;
+    }
+    if (fallbackSlot >= 0 && fallbackSlot < customTuningSlots_.size()) return fallbackSlot;
+    return 0;
+}
+
+void MainWindow::selectCustomTuningSlot(int slot, bool sendNotes) {
+    ensureCustomTuningSlots();
+    slot = std::clamp(slot, 0, 8);
+    const int value = -slot - 1;
+    if (sendNotes) customTuningSlots_[slot] = tuningNotes_;
+    if (ui->openTuningValueSpin->value() != value) {
+        const QSignalBlocker blocker(ui->openTuningValueSpin);
+        ui->openTuningValueSpin->setValue(value);
+    }
+    syncOpenTuningCombo(value);
+    writeScalar(QStringLiteral("open_tuning_value"), value + 128);
+    if (sendNotes) sendTuning(slot);
+    else exportTuningState();
+    updateCurrentPresetTuningCache();
+}
+
+void MainWindow::updateCurrentPresetTuningCache() {
+    if (!presetSpin_ || presetInfos_.size() < 100) return;
+    const int number = std::clamp(presetSpin_->value(), 1, 99);
+    PresetInfo &info = presetInfos_[number];
+    if (!info.ok) return;
+    info.openTuning = ui->openTuningOptionRadio->isChecked();
+    info.openTuningValue = ui->openTuningValueSpin->value();
+    info.customNotes = tuningNotes_;
+    const QVariantMap &params = info.params;
+    if (params.contains(QStringLiteral("open_tuning"))) {
+        info.params.insert(QStringLiteral("open_tuning"), info.openTuning);
+    }
+    if (params.contains(QStringLiteral("open_tuning_value"))) {
+        info.params.insert(QStringLiteral("open_tuning_value"),
+                           info.openTuningValue < 0 ? info.openTuningValue + 128 : info.openTuningValue);
+    }
+    if (info.params.contains(QStringLiteral("custom_tuning"))) {
+        QVariantList notes;
+        for (int note : info.customNotes) notes.append(note);
+        info.params.insert(QStringLiteral("custom_tuning"), notes);
+    }
+    updatePresetListItem(number);
 }
 
 void MainWindow::exportTuningState() {
     QVector<int> notes;
     const bool openTuning = ui && ui->openTuningOptionRadio &&
                             ui->openTuningOptionRadio->isChecked();
-    if (openTuning && tuningNotes_.size() >= 6) {
-        notes = tuningNotes_;
-    } else {
+    if (openTuning) {
+        const int slot = ui && ui->openTuningValueSpin
+                             ? customSlotForValue(ui->openTuningValueSpin->value())
+                             : -1;
+        if (slot >= 0 && slot < customTuningSlots_.size() &&
+            customTuningSlots_.at(slot).size() >= 6) {
+            notes = customTuningSlots_.at(slot);
+        } else if (tuningNotes_.size() >= 6) {
+            notes = tuningNotes_;
+        }
+    }
+    if (notes.size() < 6) {
         for (int i = 0; i < 6; ++i) notes.append(kStandardTuningNotes[i]);
     }
-    const int transpose = (ui && ui->transposeSpin) ? ui->transposeSpin->value() : 0;
     QVector<int> base;
     base.reserve(6);
-    for (int note : notes) base.append(std::clamp(note + transpose, 0, 127));
+    for (int note : notes) base.append(std::clamp(note, 0, 127));
     const int channel = channelSpin_ ? channelSpin_->value() : 0;
     writeReaperStateFile(base, channel);
-}
-
-void MainWindow::selectCustomTuning() {
-    if (ui->openTuningValueSpin->value() != -1) {
-        const QSignalBlocker blocker(ui->openTuningValueSpin);
-        ui->openTuningValueSpin->setValue(-1);
-    }
-    syncOpenTuningCombo(-1);
-    writeScalar(QStringLiteral("open_tuning_value"), 127);  // 7-bit encoding of custom tuning -1
 }
 
 void MainWindow::ensureOpenTuningEnabled() {
@@ -1336,9 +1432,11 @@ void MainWindow::onTuningNoteChanged(int index, int value) {
     }
     tuningNotes_[index] = value;
     updateTuningLabels();
-    selectCustomTuning();
+    ensureCustomTuningSlots();
+    int slot = customSlotForValue(ui->openTuningValueSpin->value());
+    if (slot < 0) slot = chooseCustomSlotForNotes(tuningNotes_, -1);
+    selectCustomTuningSlot(slot, true);
     ensureOpenTuningEnabled();
-    sendTuning();
 }
 
 void MainWindow::onTuningShiftChanged(int nextShift) {
@@ -1368,9 +1466,11 @@ void MainWindow::onTuningShiftChanged(int nextShift) {
         tuningSpins_[i]->setValue(tuningNotes_.at(i));
     }
     updateTuningLabels();
-    selectCustomTuning();
+    ensureCustomTuningSlots();
+    int slot = customSlotForValue(ui->openTuningValueSpin->value());
+    if (slot < 0) slot = chooseCustomSlotForNotes(tuningNotes_, -1);
+    selectCustomTuningSlot(slot, true);
     ensureOpenTuningEnabled();
-    sendTuning();
 }
 
 void MainWindow::applyState(const DeviceState &state) {
@@ -1421,6 +1521,21 @@ void MainWindow::applyState(const DeviceState &state) {
         for (int i = 0; i < gainSpins_.size() && i < gains.size(); ++i) {
             gainSpins_[i]->setValue(gains.at(i).toInt());
         }
+    }
+    if (params.contains(QStringLiteral("custom_tuning_slots"))) {
+        customTuningSlots_.clear();
+        const QVariantList flatSlots = params.value(QStringLiteral("custom_tuning_slots")).toList();
+        for (int slot = 0; slot < 9; ++slot) {
+            QVector<int> slotNotes;
+            for (int i = 0; i < 6; ++i) {
+                const int index = slot * 6 + i;
+                if (index < flatSlots.size()) {
+                    slotNotes.append(std::clamp(flatSlots.at(index).toInt(), 0, 127));
+                }
+            }
+            customTuningSlots_.append(slotNotes);
+        }
+        ensureCustomTuningSlots();
     }
     if (params.contains(QStringLiteral("custom_tuning"))) {
         const QVariantList notes = params.value(QStringLiteral("custom_tuning")).toList();

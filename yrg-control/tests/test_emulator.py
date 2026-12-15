@@ -108,6 +108,21 @@ class State(unittest.TestCase):
         st = self.make()
         self.assertEqual(st.handle(config.save_preset(1)), [emulator.ACK])
 
+    def test_custom_tuning_slots_shared_across_presets(self):
+        st = self.make()
+        notes = [0x24, 0x29, 0x2E, 0x33, 0x38, 0x3D]
+        frame = (config.HEADER + bytes([0x05, 0x20, 0x01])
+                 + bytes(notes) + b"\x00\x00\xF7")
+        self.assertEqual(st.handle(frame), [emulator.ACK])
+        answer = st.handle(config.request(0x05, 0x20, [1]))[0]
+        parsed = config.parse(answer)
+        self.assertEqual(len(parsed["values"]), 15)
+        self.assertEqual(list(parsed["values"][3:9]), notes)
+        st.handle(config.select_preset(2))
+        answer = st.handle(config.request(0x05, 0x20, [1]))[0]
+        parsed = config.parse(answer)
+        self.assertEqual(list(parsed["values"][3:9]), notes)
+
 
 class PresetLoading(unittest.TestCase):
     def test_load_dump(self):

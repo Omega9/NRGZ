@@ -56,7 +56,11 @@ F0 00 01 67 7B 05 20 01 01 <sub> <6 bytes of tuning> 00 00 00 00 00 00 <chk> F7
 | `00` | `28 2E 33 38 3C 40` | 40 46 51 56 60 64 |
 | `01`–`08` | `28 2D 32 37 3B 40` | 40 45 50 55 59 64 |
 
-`sub 00` — current tuning; the rest match the standard one.
+The nine sub-indexes are the nine custom tuning slots (`Custom tuning 1..9`,
+numbers -1..-9). The custom tuning bank is shared by all presets: switching
+presets does not change `05:20 sub 00..08`, while each preset stores only its
+`05:01` selection (`119..127` for custom slots -9..-1). Initially `sub 00`
+held a custom tuning and the rest matched standard tuning.
 
 ## Custom Tuning limits (`05:20 sub 00`)
 

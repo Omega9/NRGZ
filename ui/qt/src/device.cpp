@@ -152,7 +152,7 @@ QByteArray stringGainFrame(int sub, int value) {
     return sysex({0x00, 0x01, 0x67, 0x0A, 0x0A, sub & 0x7F, value & 0x7F});
 }
 
-QByteArray tuningFrame(const QVariantList &notes) {
+QByteArray tuningFrame(int slot, const QVariantList &notes) {
     QByteArray out;
     out.append(char(0xF0));
     out.append(char(0x00));
@@ -160,7 +160,7 @@ QByteArray tuningFrame(const QVariantList &notes) {
     out.append(char(0x67));
     out.append(char(0x05));
     out.append(char(0x20));
-    out.append(char(0x00));
+    out.append(char(std::clamp(slot, 0, 8)));
     for (int i = 0; i < 6; ++i) out.append(char(notes.value(i).toInt() & 0x7F));
     out.append(char(0x00));
     out.append(char(0x00));
@@ -741,10 +741,24 @@ struct YrgDevice::Impl {
             params.insert(QStringLiteral("string_gain"), gains);
         }
 
-        if (readReply(0x05, 0x20, {0}, values, 300) && values.size() >= 9) {
-            QVariantList notes;
-            for (int i = 3; i < 9; ++i) notes.append(values.at(i));
-            params.insert(QStringLiteral("custom_tuning"), notes);
+        QVariantList customSlots;
+        for (int sub = 0; sub < 9; ++sub) {
+            QVector<int> slotNotes;
+            if (readReply(0x05, 0x20, {sub}, values, 300) && values.size() >= 9) {
+                for (int i = 3; i < 9; ++i) slotNotes.append(values.at(i));
+            }
+            for (int note : slotNotes) customSlots.append(note);
+        }
+        params.insert(QStringLiteral("custom_tuning_slots"), customSlots);
+        const int rawTuningNumber = params.value(QStringLiteral("open_tuning_value"), 1).toInt();
+        const int activeSlot = rawTuningNumber >= 119 ? std::clamp(127 - rawTuningNumber, 0, 8) : 0;
+        QVariantList activeNotes;
+        for (int i = 0; i < 6; ++i) {
+            const int index = activeSlot * 6 + i;
+            if (index < customSlots.size()) activeNotes.append(customSlots.at(index));
+        }
+        if (activeNotes.size() == 6) {
+            params.insert(QStringLiteral("custom_tuning"), activeNotes);
         }
 
         return state;
@@ -773,8 +787,15 @@ struct YrgDevice::Impl {
         const int transpose = values.at(0) - 64;
 
         static const QVector<int> kStandard = {40, 45, 50, 55, 59, 64};
+        int customSlot = 0;
+        if (readReply(0x05, 0x01, {}, values, 500) && !values.isEmpty()) {
+            const int rawTuningNumber = values.at(0);
+            if (rawTuningNumber >= 119 && rawTuningNumber <= 127) {
+                customSlot = 127 - rawTuningNumber;
+            }
+        }
         QVector<int> custom = kStandard;
-        if (readReply(0x05, 0x20, {0}, values, 500) && values.size() >= 9) {
+        if (readReply(0x05, 0x20, {customSlot}, values, 500) && values.size() >= 9) {
             custom.clear();
             for (int i = 3; i < 9; ++i) custom.append(values.at(i));
         }
@@ -784,10 +805,13 @@ struct YrgDevice::Impl {
             midiChannel = values.at(0) + 1;
         }
 
+        // The Transpose setting affects the internal GUITAR/SYNTH layers, not
+        // the MIDI notes sent by the controller; the open strings are the
+        // selected tuning (custom notes in open-tuning mode, otherwise E).
         const QVector<int> &notes = openTuning ? custom : kStandard;
         QVector<int> base;
         base.reserve(notes.size());
-        for (int note : notes) base.append(std::clamp(note + transpose, 0, 127));
+        for (int note : notes) base.append(std::clamp(note, 0, 127));
 
         tuning.ok = true;
         tuning.exitCode = 0;
@@ -904,7 +928,7 @@ void YrgDevice::writeStringGain(int sub, int value) {
     emit gainResult(sub, true, {});
 }
 
-void YrgDevice::writeCustomTuning(const QVariantList &notes) {
+void YrgDevice::writeCustomTuning(int slot, const QVariantList &notes) {
     QString error;
     if (notes.size() != 6) {
         emit tuningResult(false, QStringLiteral("six notes required"));
@@ -914,7 +938,7 @@ void YrgDevice::writeCustomTuning(const QVariantList &notes) {
         emit tuningResult(false, error);
         return;
     }
-    if (!d->sendRaw(tuningFrame(notes), error)) {
+    if (!d->sendRaw(tuningFrame(slot, notes), error)) {
         d->close();
         emit tuningResult(false, error);
         return;
@@ -1045,7 +1069,11 @@ void YrgDevice::applyParameters(const QVariantMap &params) {
         if (key == QLatin1String("preset")) continue;
         if (!params.contains(key)) continue;
         QByteArray frame;
-        if (!buildScalarFrame(key, params.value(key), frame, error)) {
+        QVariant scalarValue = params.value(key);
+        if (key == QLatin1String("open_tuning_value") && scalarValue.toInt() < 0) {
+            scalarValue = scalarValue.toInt() + 128;
+        }
+        if (!buildScalarFrame(key, scalarValue, frame, error)) {
             emit parametersApplied(false, error, count);
             return;
         }
@@ -1070,10 +1098,19 @@ void YrgDevice::applyParameters(const QVariantMap &params) {
     }
     if (params.contains(QStringLiteral("custom_tuning"))) {
         const QVariantList notes = params.value(QStringLiteral("custom_tuning")).toList();
+        int customSlot = 0;
+        if (params.contains(QStringLiteral("open_tuning_value"))) {
+            const int value = params.value(QStringLiteral("open_tuning_value")).toInt();
+            if (value < 0) {
+                customSlot = std::clamp(-value - 1, 0, 8);
+            } else if (value >= 119 && value <= 127) {
+                customSlot = std::clamp(127 - value, 0, 8);
+            }
+        }
         if (notes.size() >= 6) {
             QVariantList six;
             for (int i = 0; i < 6; ++i) six.append(std::clamp(notes.at(i).toInt(), 0, 127));
-            if (!d->sendRaw(tuningFrame(six), error)) {
+            if (!d->sendRaw(tuningFrame(customSlot, six), error)) {
                 d->close();
                 emit parametersApplied(false, error, count);
                 return;

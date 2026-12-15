@@ -71,7 +71,7 @@ public slots:
     void refresh();
     void writeScalar(const QString &key, const QVariant &value);
     void writeStringGain(int sub, int value);
-    void writeCustomTuning(const QVariantList &notes);
+    void writeCustomTuning(int slot, const QVariantList &notes);
     void selectPreset(int number);
     void dumpAllPresets(int restorePreset);
     void savePreset();
