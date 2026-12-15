@@ -323,7 +323,11 @@ void MainWindow::bindSpin(const QString &key, SpinBox *spin) {
     spins_.insert(key, spin);
     connect(spin, qOverload<int>(&QSpinBox::valueChanged), this, [this, key](int value) {
         if (applying_) return;
-        writeScalar(key, value);
+        if (key == QLatin1String("open_tuning_value") && value < 0) {
+            writeScalar(key, value + 128);
+        } else {
+            writeScalar(key, value);
+        }
     });
 }
 
@@ -355,6 +359,9 @@ void MainWindow::populateOpenTuningList() {
                                  .arg(entry.number)
                                  .arg(QString::fromLatin1(entry.name));
         combo->addItem(text, entry.number);
+    }
+    for (int custom = -1; custom >= -9; --custom) {
+        combo->addItem(QStringLiteral("%1. Custom tuning %2").arg(custom).arg(-custom), custom);
     }
 }
 
@@ -557,7 +564,10 @@ void MainWindow::applySelectedTuning() {
     if (entry.hasOpenTuning && entry.openTuning >= 0 && entry.openTuning <= 64) {
         ui->openTuningValueSpin->setValue(entry.openTuning);
         syncOpenTuningCombo(entry.openTuning);
+    } else {
+        selectCustomTuning();
     }
+    ensureOpenTuningEnabled();
     sendTuning();
     gtdbSuggestedName_.clear();
     setStatus(QStringLiteral("Applied tuning \"%1\" from library").arg(entry.name));
@@ -714,6 +724,8 @@ void MainWindow::applyGtdbNotes(const QVector<int> &notes, const QString &status
     }
     applying_ = false;
     updateTuningLabels();
+    selectCustomTuning();
+    ensureOpenTuningEnabled();
     sendTuning();
     gtdbSuggestedName_ = suggestedName;
     setStatus(statusText);
@@ -879,6 +891,23 @@ void MainWindow::sendTuning() {
                               Q_ARG(QVariantList, notes));
 }
 
+void MainWindow::selectCustomTuning() {
+    if (ui->openTuningValueSpin->value() != -1) {
+        const QSignalBlocker blocker(ui->openTuningValueSpin);
+        ui->openTuningValueSpin->setValue(-1);
+    }
+    syncOpenTuningCombo(-1);
+    writeScalar(QStringLiteral("open_tuning_value"), 127);  // 7-bit encoding of custom tuning -1
+}
+
+void MainWindow::ensureOpenTuningEnabled() {
+    if (!ui->openTuningOptionRadio->isChecked()) {
+        const QSignalBlocker blocker(ui->openTuningOptionRadio);
+        ui->openTuningOptionRadio->setChecked(true);
+    }
+    writeScalar(QStringLiteral("open_tuning"), true);
+}
+
 void MainWindow::onTuningNoteChanged(int index, int value) {
     if (applying_) return;
     if (index < 0 || index >= tuningNotes_.size()) return;
@@ -893,6 +922,8 @@ void MainWindow::onTuningNoteChanged(int index, int value) {
     }
     tuningNotes_[index] = value;
     updateTuningLabels();
+    selectCustomTuning();
+    ensureOpenTuningEnabled();
     sendTuning();
 }
 
@@ -923,6 +954,8 @@ void MainWindow::onTuningShiftChanged(int nextShift) {
         tuningSpins_[i]->setValue(tuningNotes_.at(i));
     }
     updateTuningLabels();
+    selectCustomTuning();
+    ensureOpenTuningEnabled();
     sendTuning();
 }
 
@@ -948,7 +981,11 @@ void MainWindow::applyState(const DeviceState &state) {
     }
     for (auto it = spins_.cbegin(); it != spins_.cend(); ++it) {
         if (it.key() == QLatin1String("slide_range") || it.key() == QLatin1String("whammy")) continue;
-        if (params.contains(it.key())) it.value()->setValue(params.value(it.key()).toInt());
+        if (params.contains(it.key())) {
+            int value = params.value(it.key()).toInt();
+            if (it.key() == QLatin1String("open_tuning_value") && value >= 119) value -= 128;
+            it.value()->setValue(value);
+        }
     }
     if (params.contains(QStringLiteral("whammy"))) {
         whammySpin_->setValue(params.value(QStringLiteral("whammy")).toInt());

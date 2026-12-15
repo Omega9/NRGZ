@@ -70,6 +70,8 @@ private:
     void updateVelocityCaption(const QString &key, int value);
     void updateWhammyLimit();
     void sendTuning();
+    void selectCustomTuning();
+    void ensureOpenTuningEnabled();
     void confirmSave();
     void confirmQuit();
     void confirmResetCurrent();

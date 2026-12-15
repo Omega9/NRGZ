@@ -33,8 +33,8 @@ backend instead of the native ALSA transport (useful for testing the
 cross-platform path).
 
 The application version is defined in one place — `project(nobody-rocks-guitar-zero VERSION
-0.3.0 ...)` in `ui/qt/CMakeLists.txt` — and is shown in the window title as
-`Nobody Rocks Guitar Zero v0.3.0`. Bump that single line when releasing a new
+0.3.1 ...)` in `ui/qt/CMakeLists.txt` — and is shown in the window title as
+`Nobody Rocks Guitar Zero v0.3.1`. Bump that single line when releasing a new
 version.
 
 On Linux the binary links dynamically against system Qt6 Widgets/Gui/Core and
@@ -208,7 +208,10 @@ Form notes:
   but differ, **Reload** and **Normalize** ask `Use notes` / `Use midi_notes`
   / `Skip`; `Skip` leaves the conflict in the file. Comments, unknown keys
   and section order are preserved. **Apply** sends the six notes (`05 20`)
-  and, when the section has `open_tuning`, sets the Open Tuning number; an
+  and enables **Open Tuning**: if the section has `open_tuning` (0..64), that
+  built-in tuning number is selected; if `open_tuning` is omitted, custom
+  slot -1 (`Custom tuning 1`) is selected. Manual Custom Tuning edits also
+  enable Open Tuning and select slot -1 so the change is audible. An
   extended tuning automatically enables **Extended Custom Tuning**. See
   `ui/tunings.example.ini`. The NRGZ-JSFX bridge reads the same file
   (`--tuning NAME`).
@@ -234,10 +237,12 @@ Form notes:
 - Preset block: Guitar (`01:00`/`01:01`), Synth (`02:00`/`02:01`), You Rock
   (`08:00`/`08:01`) and Open Tuning (`05:00`/`05:01`) flags/values are read
   and written; **Global Volume** (`00:02`) is wired as well. Under the Open
-  Tuning number there is a drop-down list of all tunings from the YRG-1000
-  manual (0–64, including #39 Robert Fripp / New Standard Tuning); choosing an
-  item sets the `05:01` number and changing the number selects the matching
-  item. Values outside 0–64 are shown as “(not in manual)”.
+  Tuning number there is a drop-down list of built-in tunings from the YRG-1000
+  manual (0–64, including #39 Robert Fripp / New Standard Tuning) and custom
+  slots -1…-9 (`Custom tuning 1…9`); choosing an item sets the `05:01` number
+  and changing the number selects the matching item. Negative values
+  (`-1`…`-9`, raw SysEx 119…127) denote custom tunings; values outside the list
+  are shown as “(not in manual)”.
 - **Reset** resets the currently loaded preset (1 of 99) to factory defaults
   via `F0 00 01 67 16 18 F7`; **Reset All Presets** resets all 99 presets via
   `F0 00 01 67 18 F7`. Both ask for confirmation and were verified on the

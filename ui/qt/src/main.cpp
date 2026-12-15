@@ -288,6 +288,7 @@ int runDumpTuning(int argc, char **argv, const QString &preferredPort) {
         obj.insert(QStringLiteral("custom"), custom);
         obj.insert(QStringLiteral("open_tuning"), tuning.openTuning);
         obj.insert(QStringLiteral("transpose"), tuning.transpose);
+        obj.insert(QStringLiteral("midi_channel"), tuning.midiChannel);
     } else {
         obj.insert(QStringLiteral("ok"), false);
         obj.insert(QStringLiteral("error"), tuning.error);

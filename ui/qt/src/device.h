@@ -23,6 +23,7 @@ struct TuningState {
     QString error;
     bool openTuning = false;
     int transpose = 0;
+    int midiChannel = 0;
     QVector<int> custom;
     QVector<int> base;
 };

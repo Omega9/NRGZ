@@ -779,6 +779,11 @@ struct YrgDevice::Impl {
             for (int i = 3; i < 9; ++i) custom.append(values.at(i));
         }
 
+        int midiChannel = 0;
+        if (readReply(0x03, 0x05, {}, values, 500) && !values.isEmpty()) {
+            midiChannel = values.at(0) + 1;
+        }
+
         const QVector<int> &notes = openTuning ? custom : kStandard;
         QVector<int> base;
         base.reserve(notes.size());
@@ -789,6 +794,7 @@ struct YrgDevice::Impl {
         tuning.openTuning = openTuning;
         tuning.transpose = transpose;
         tuning.custom = custom;
+        tuning.midiChannel = midiChannel;
         tuning.base = base;
         return tuning;
     }
