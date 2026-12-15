@@ -12,6 +12,7 @@ SpinBox::SpinBox(QWidget *parent) : QSpinBox(parent) {
 
 void SpinBox::setWrappingEnabled(bool wrap) {
     wrap_ = wrap;
+    setWrapping(wrap);
 }
 
 void SpinBox::stepBy(int steps) {

@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QVariantList>
 #include <QVariantMap>
+#include <QVector>
 #include <memory>
 
 struct DeviceState {
@@ -16,12 +17,24 @@ struct DeviceState {
 
 Q_DECLARE_METATYPE(DeviceState)
 
+struct TuningState {
+    bool ok = false;
+    int exitCode = 0;
+    QString error;
+    bool openTuning = false;
+    int transpose = 0;
+    QVector<int> custom;
+    QVector<int> base;
+};
+
 class YrgDevice : public QObject {
     Q_OBJECT
 
 public:
     explicit YrgDevice(const QString &preferredPort = QString(), QObject *parent = nullptr);
     ~YrgDevice() override;
+
+    TuningState readTuning();
 
 public slots:
     void refresh();

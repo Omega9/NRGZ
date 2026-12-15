@@ -1,11 +1,18 @@
 #include "mainwindow.h"
+#include "device.h"
 
 #include <QApplication>
 #include <QColor>
+#include <QCoreApplication>
 #include <QFont>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPalette>
 #include <QStyleFactory>
 #include <QTimer>
+
+#include <cstdio>
 
 namespace {
 
@@ -18,9 +25,53 @@ QMessageBox QPushButton { min-height: 24px; padding: 0 10px; border-radius: 4px;
 )");
 }
 
+int runDumpTuning(int argc, char **argv, const QString &preferredPort) {
+    QCoreApplication app(argc, argv);
+    YrgDevice device(preferredPort);
+    const TuningState tuning = device.readTuning();
+
+    QJsonObject obj;
+    if (tuning.ok) {
+        QJsonArray base;
+        for (int note : tuning.base) base.append(note);
+        QJsonArray custom;
+        for (int note : tuning.custom) custom.append(note);
+        obj.insert(QStringLiteral("ok"), true);
+        obj.insert(QStringLiteral("base"), base);
+        obj.insert(QStringLiteral("custom"), custom);
+        obj.insert(QStringLiteral("open_tuning"), tuning.openTuning);
+        obj.insert(QStringLiteral("transpose"), tuning.transpose);
+    } else {
+        obj.insert(QStringLiteral("ok"), false);
+        obj.insert(QStringLiteral("error"), tuning.error);
+    }
+
+    QByteArray out = QJsonDocument(obj).toJson(QJsonDocument::Compact);
+    if (!out.endsWith('\n')) out.append('\n');
+    std::fwrite(out.constData(), 1, static_cast<size_t>(out.size()), stdout);
+    std::fflush(stdout);
+    if (tuning.ok) return 0;
+    return tuning.exitCode != 0 ? tuning.exitCode : 3;
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
+    bool dumpTuning = false;
+    QString screenshotPath;
+    QString preferredPort;
+    for (int i = 1; i < argc; ++i) {
+        const QString arg = QString::fromLocal8Bit(argv[i]);
+        if (arg == QLatin1String("--dump-tuning")) {
+            dumpTuning = true;
+        } else if (arg == QLatin1String("--port") && i + 1 < argc) {
+            preferredPort = QString::fromLocal8Bit(argv[++i]);
+        } else if (arg == QLatin1String("--screenshot") && i + 1 < argc) {
+            screenshotPath = QString::fromLocal8Bit(argv[++i]);
+        }
+    }
+    if (dumpTuning) return runDumpTuning(argc, argv, preferredPort);
+
     QApplication app(argc, argv);
     app.setOrganizationName(QStringLiteral("Nobody Rocks Guitar Zero"));
     app.setApplicationName(QStringLiteral("Nobody Rocks Guitar Zero"));
@@ -47,16 +98,6 @@ int main(int argc, char **argv) {
     font.setPointSizeF(9.0);
     app.setFont(font);
     app.setStyleSheet(globalStyleSheet());
-
-    QString screenshotPath;
-    QString preferredPort;
-    for (int i = 1; i + 1 < argc; ++i) {
-        if (QString::fromLocal8Bit(argv[i]) == QLatin1String("--screenshot")) {
-            screenshotPath = QString::fromLocal8Bit(argv[i + 1]);
-        } else if (QString::fromLocal8Bit(argv[i]) == QLatin1String("--port")) {
-            preferredPort = QString::fromLocal8Bit(argv[i + 1]);
-        }
-    }
 
     MainWindow window(preferredPort);
     window.show();

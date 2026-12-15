@@ -33,8 +33,8 @@ backend instead of the native ALSA transport (useful for testing the
 cross-platform path).
 
 The application version is defined in one place — `project(nobody-rocks-guitar-zero VERSION
-0.1.0 ...)` in `ui/qt/CMakeLists.txt` — and is shown in the window title as
-`Nobody Rocks Guitar Zero v0.1.0`. Bump that single line when releasing a new
+0.2.0 ...)` in `ui/qt/CMakeLists.txt` — and is shown in the window title as
+`Nobody Rocks Guitar Zero v0.2.0`. Bump that single line when releasing a new
 version.
 
 On Linux the binary links dynamically against system Qt6 Widgets/Gui/Core and
@@ -50,6 +50,37 @@ case-insensitive substring of the port name. Without `--port`, the first input
 and output ports whose name contains `you rock` are used on every backend
 (normally the real guitar). The **Show MIDI Config** dialog shows the active
 backend, selected ports and connection.
+
+## Headless tuning dump (`--dump-tuning`)
+
+For scripts and the NRGZ-JSFX bridge the panel can read the current tuning
+without opening a window or requiring a display (it uses `QCoreApplication` in
+this mode):
+
+```bash
+./ui/qt/build/nobody-rocks-guitar-zero --dump-tuning [--port PORT]
+```
+
+It reads Open Tuning (`05:00`), Transpose (`01:03`, raw − 64) and Custom Tuning
+(`05:20`, sub-index `0`, notes in bytes `data[3..8]`), then prints exactly one
+UTF-8 JSON line to stdout and exits:
+
+```json
+{"ok":true,"base":[38,43,48,53,57,62],"custom":[40,45,50,55,59,64],"open_tuning":true,"transpose":-2}
+```
+
+- `base` — six effective low-E .. high-E notes: custom notes when
+  `open_tuning` is true, otherwise Standard E `[40,45,50,55,59,64]`, plus
+  transpose and clamped to `0..127`;
+- `custom` — raw notes from `05:20`; falls back to Standard E if the reply is
+  missing or shorter than 9 values (for example the NRGZ emulator returns a
+  truncated `05:20` reply);
+- `open_tuning` — boolean; `transpose` — integer (−64..+63).
+
+Exit codes: `0` success, `2` device/port not found, `3` parameter read failed;
+on errors stdout is `{"ok":false,"error":"..."}`. `--port` works as in the GUI
+mode (`CLIENT:PORT` for ALSA, port index or name substring for RtMidi); without
+it the usual `you rock` auto-detection is used.
 
 ## Editing the interface with the mouse — Qt Designer
 

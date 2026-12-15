@@ -57,7 +57,7 @@ const ScalarSpec kScalars[] = {
     {"volume_track", 0x04, 0x02, 0, 0, false, false},
     {"open_tuning", 0x05, 0x00, 0, 0, true, false},
     {"open_tuning_value", 0x05, 0x01, 0, 0, false, false},
-    {"auto_silence", 0x05, 0x02, 0, 0, true, true},
+    {"auto_silence", 0x05, 0x02, 0, 0, true, false},
     {"tap_mode", 0x06, 0x00, 0, 0, true, false},
     {"velocity", 0x06, 0x02, 0, 0, false, false},
     {"slide_mode", 0x07, 0x00, 0, 0, true, false},
@@ -65,8 +65,8 @@ const ScalarSpec kScalars[] = {
     {"whammy", 0x07, 0x02, 0, 0, false, false},
     {"you_rock", 0x08, 0x00, 0, 0, true, false},
     {"you_rock_value", 0x08, 0x01, 1, 0, false, false},
-    {"mod_depth", 0x09, 0x00, 0, 0, false, false},
-    {"mod_speed", 0x09, 0x01, 0, 0, false, false},
+    {"mod_depth", 0x09, 0x00, 0, 1, false, false},
+    {"mod_speed", 0x09, 0x01, 0, 1, false, false},
     {"sensitivity", 0x0A, 0x00, 1, 0, false, false},
     {"hammer_predelay", 0x0A, 0x03, 0, 0, false, false},
     {"hammer_decay", 0x0A, 0x06, 0, 0, false, false},
@@ -706,8 +706,9 @@ struct YrgDevice::Impl {
         QVariantMap &params = state.params;
         QVector<int> values;
         for (const ScalarSpec &spec : kScalars) {
-            if (!readReply(spec.page, spec.index, {}, values, 300) || values.isEmpty()) continue;
             const QString key = QString::fromLatin1(spec.key);
+            if (key == QLatin1String("global_volume")) continue;  // write-only on the device
+            if (!readReply(spec.page, spec.index, {}, values, 300) || values.isEmpty()) continue;
             if (spec.flag) {
                 const bool raw = values.at(0) != 0;
                 params.insert(key, spec.inverted ? !raw : raw);
@@ -730,6 +731,49 @@ struct YrgDevice::Impl {
 
         return state;
     }
+
+    TuningState readTuning() {
+        TuningState tuning;
+        if (!open(tuning.error)) {
+            tuning.exitCode = 2;
+            return tuning;
+        }
+
+        QVector<int> values;
+        if (!readReply(0x05, 0x00, {}, values, 500) || values.isEmpty()) {
+            tuning.error = QStringLiteral("no reply for Open Tuning (05:00)");
+            tuning.exitCode = 3;
+            return tuning;
+        }
+        const bool openTuning = values.at(0) != 0;
+
+        if (!readReply(0x01, 0x03, {}, values, 500) || values.isEmpty()) {
+            tuning.error = QStringLiteral("no reply for Transpose (01:03)");
+            tuning.exitCode = 3;
+            return tuning;
+        }
+        const int transpose = values.at(0) - 64;
+
+        static const QVector<int> kStandard = {40, 45, 50, 55, 59, 64};
+        QVector<int> custom = kStandard;
+        if (readReply(0x05, 0x20, {0}, values, 500) && values.size() >= 9) {
+            custom.clear();
+            for (int i = 3; i < 9; ++i) custom.append(values.at(i));
+        }
+
+        const QVector<int> &notes = openTuning ? custom : kStandard;
+        QVector<int> base;
+        base.reserve(notes.size());
+        for (int note : notes) base.append(std::clamp(note + transpose, 0, 127));
+
+        tuning.ok = true;
+        tuning.exitCode = 0;
+        tuning.openTuning = openTuning;
+        tuning.transpose = transpose;
+        tuning.custom = custom;
+        tuning.base = base;
+        return tuning;
+    }
 };
 
 YrgDevice::YrgDevice(const QString &preferredPort, QObject *parent)
@@ -738,6 +782,10 @@ YrgDevice::YrgDevice(const QString &preferredPort, QObject *parent)
 }
 
 YrgDevice::~YrgDevice() = default;
+
+TuningState YrgDevice::readTuning() {
+    return d->readTuning();
+}
 
 void YrgDevice::refresh() {
     emit stateReady(d->readState());
