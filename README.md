@@ -9,7 +9,9 @@ that in mind.
 
 > A working repository for the You Rock Guitar YRG-1000 Gen 1: USB/MIDI
 > diagnostics, the recovered configuration protocol, and tools that replace the
-> vendor `YRG_App` panel (under Wine).
+> vendor `YRG_App` panel (under Wine). Unlike the original application, it
+> removes the note limit and provides more convenient tuning management, GTDB
+> link support, and a preset list.
 
 ![Nobody Rocks Guitar Zero panel](screenshot.webp)
 
