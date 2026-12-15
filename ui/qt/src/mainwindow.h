@@ -35,6 +35,9 @@ private slots:
     void onGainResult(int sub, bool ok, const QString &error);
     void onTuningResult(bool ok, const QString &error);
     void onPresetSelected(bool ok, const QString &error);
+    void onPresetInfoReady(const PresetInfo &info);
+    void onPresetDumpProgress(int current, int total);
+    void onPresetDumpFinished(bool ok, const QString &error, int readCount);
     void onSaved(bool ok, const QString &error);
     void onResetFinished(bool allPresets, bool ok, const QString &error);
     void onParametersApplied(bool ok, const QString &error, int appliedCount);
@@ -53,6 +56,18 @@ private:
     void syncOpenTuningCombo(int number);
     void reloadTuningLibrary(bool interactive = false);
     void refreshTuningLibraryCombo(const QString &selectName = QString());
+    void initPresetList();
+    void loadPreset(int number);
+    void updatePresetFromParams(int fallbackNumber, const QVariantMap &params);
+    void updatePresetListItem(int number);
+    QString presetTuningTitle(const PresetInfo &info) const;
+    QString presetTuningNotes(const PresetInfo &info) const;
+    QString presetRowText(const PresetInfo &info) const;
+    QString presetTooltip(const PresetInfo &info) const;
+    QString presetCachePath() const;
+    bool loadPresetCache();
+    void downloadAllPresets();
+    bool savePresetDump(const QString &path, QString &error) const;
     void applySelectedTuning();
     void readGtdbLink();
     bool chooseGtdbStrings(const GtdbLinkParse &parsed, QVector<int> &selectedPitchClasses,
@@ -70,6 +85,7 @@ private:
     void updateVelocityCaption(const QString &key, int value);
     void updateWhammyLimit();
     void sendTuning();
+    void exportTuningState();
     void selectCustomTuning();
     void ensureOpenTuningEnabled();
     void confirmSave();
@@ -111,4 +127,10 @@ private:
     QHash<QString, QVector<int>> tuningConflictChoices_;
     QStringList tuningLibraryWarnings_;
     QString gtdbSuggestedName_;
+
+    QVector<PresetInfo> presetInfos_;
+    int activePreset_ = 1;
+    bool dumpingPresets_ = false;
+    QString presetDumpPath_;
+    int presetDumpRestore_ = 1;
 };

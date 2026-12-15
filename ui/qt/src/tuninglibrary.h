@@ -26,6 +26,7 @@ struct TuningLibraryLoad {
     bool needsNormalize = false;
 };
 
+QString nrgzConfigDir();
 QString tuningLibraryPath();
 QString midiNoteName(int midi);
 bool parseNoteToken(const QString &token, int &midi, QString &error);

@@ -41,6 +41,10 @@ QPushButton:hover { border-color: #4d7ca6; }
 QPushButton:pressed { background: #12212e; }
 QPushButton[danger=&quot;true&quot;] { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #a33e34, stop:1 #7f2d26); border-color: #c25a4e; color: #ffe9e6; }
 QCheckBox, QRadioButton { color: #dce8f2; font-size: 12px; spacing: 5px; }
+QListWidget { background: #0d1a24; color: #dce8f2; border: 1px solid #2a4053; border-radius: 4px; outline: 0; }
+QListWidget::item { padding: 3px 5px; border-bottom: 1px solid #172a3a; }
+QListWidget::item:selected { background: #1f415a; color: #f2f7fb; }
+QListWidget::item:hover { background: #162f43; }
 QToolTip { background: #0a141d; color: #e8f1f8; border: 1px solid #3a5872; padding: 4px 7px; }
 QMessageBox { background: #12202c; }
 QMessageBox QLabel { color: #e8f1f8; }</string>
@@ -330,7 +334,7 @@ QMessageBox QLabel { color: #e8f1f8; }</string>
         </layout>
        </item>
        <item>
-        <layout class="QHBoxLayout" name="columnsLayout" stretch="0,0,0,1">
+        <layout class="QHBoxLayout" name="columnsLayout" stretch="0,0,0,0,1">
          <property name="spacing">
           <number>10</number>
          </property>
@@ -346,6 +350,90 @@ QMessageBox QLabel { color: #e8f1f8; }</string>
          <property name="bottomMargin">
           <number>0</number>
          </property>
+         <item>
+          <widget class="QFrame" name="presetSidebar">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="minimumSize">
+            <size>
+             <width>225</width>
+             <height>0</height>
+            </size>
+           </property>
+           <property name="maximumSize">
+            <size>
+             <width>265</width>
+             <height>16777215</height>
+            </size>
+           </property>
+           <property name="frameShape">
+            <enum>QFrame::Shape::NoFrame</enum>
+           </property>
+           <property name="card" stdset="0">
+            <bool>true</bool>
+           </property>
+           <layout class="QVBoxLayout" name="presetSidebarLayout">
+            <property name="spacing">
+             <number>6</number>
+            </property>
+            <property name="leftMargin">
+             <number>10</number>
+            </property>
+            <property name="topMargin">
+             <number>8</number>
+            </property>
+            <property name="rightMargin">
+             <number>10</number>
+            </property>
+            <property name="bottomMargin">
+             <number>8</number>
+            </property>
+            <item>
+             <widget class="QLabel" name="presetSidebarHead">
+              <property name="text">
+               <string>Presets (99)</string>
+              </property>
+              <property name="role" stdset="0">
+               <string>subhead</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QListWidget" name="presetList">
+              <property name="toolTip">
+               <string>All 99 presets. Gray entries have not been read yet. Click a preset to select it and press Get Preset; use Get All Presets to read every preset.</string>
+              </property>
+              <property name="selectionMode">
+               <enum>QAbstractItemView::SelectionMode::SingleSelection</enum>
+              </property>
+              <property name="uniformItemSizes">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QPushButton" name="presetDumpButton">
+              <property name="minimumSize">
+               <size>
+                <width>0</width>
+                <height>26</height>
+               </size>
+              </property>
+              <property name="toolTip">
+               <string>Read all 99 presets into the settings cache (presets.json). This is a long operation.</string>
+              </property>
+              <property name="text">
+               <string>Get All Presets…</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </item>
          <item>
           <layout class="QVBoxLayout" name="col1WidgetLayout">
            <property name="spacing">

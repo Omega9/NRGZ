@@ -33,8 +33,8 @@ backend instead of the native ALSA transport (useful for testing the
 cross-platform path).
 
 The application version is defined in one place — `project(nobody-rocks-guitar-zero VERSION
-0.3.1 ...)` in `ui/qt/CMakeLists.txt` — and is shown in the window title as
-`Nobody Rocks Guitar Zero v0.3.1`. Bump that single line when releasing a new
+0.4.0 ...)` in `ui/qt/CMakeLists.txt` — and is shown in the window title as
+`Nobody Rocks Guitar Zero v0.4.0`. Bump that single line when releasing a new
 version.
 
 On Linux the binary links dynamically against system Qt6 Widgets/Gui/Core and
@@ -230,6 +230,21 @@ Form notes:
   A `?variation=` query parameter is ignored (noted in the status line).
   The loaded tuning is sent to the device, and **Save current…** suggests
   the name `GTDB <code>`.
+- **Preset list** (full-height left sidebar): shows all 99 presets. Unread
+  rows are gray; clicking a row sets **Current Preset** and reads that preset
+  from the guitar (same as **Get Preset**). A read row shows its tuning and
+  notes (for a custom tuning, the matching `tunings.ini` name if the notes
+  match, otherwise `Custom tuning N`) plus `Patch` and `Ch`; the tooltip has
+  all available parameters. **Get All Presets…** warns that this is a
+  long operation, reads all 99 presets one by one, updates the list rows and
+  saves them automatically to `presets.json` in the settings directory
+  (`~/.config/omega9/nrgz/presets.json` on Linux,
+  `%APPDATA%\omega9\nrgz\presets.json` on Windows,
+  `~/Library/Application Support/omega9/nrgz/presets.json` on macOS;
+  `$NRGZ_CONFIG_DIR` overrides the directory). There is no file dialog. On the
+  next launch the panel loads this cache and shows the saved preset rows until
+  **Get All Presets…** is run again. Nothing is written to the guitar, and the
+  previously selected preset is restored at the end.
 - **String Gain** is written per sub-index, one string at a time.
 - **ES (Trigger Sensitivity)** is displayed as `raw + 1` (as in the original
   panel); **Track # / Patch / MIDI Channel / Velocity Tables** are also `+1`,

@@ -28,6 +28,36 @@ struct TuningState {
     QVector<int> base;
 };
 
+struct PresetInfo {
+    int number = 0;
+    bool ok = false;
+    QString error;
+    bool openTuning = false;
+    int openTuningValue = 1;
+    QVector<int> customNotes;
+    int patch = 0;
+    int midiChannel = 0;
+    int volumeGuitar = 0;
+    int volumeSynth = 0;
+    int volumeTrack = 0;
+    int guitarValue = 0;
+    int synthValue = 0;
+    int track = 0;
+    int velocity = 0;
+    int transpose = 0;
+    bool guitarOn = false;
+    bool synthOn = false;
+    bool youRock = false;
+    bool tapMode = false;
+    bool slideMode = false;
+    bool leftHanded = false;
+    QVariantMap params;
+};
+
+Q_DECLARE_METATYPE(PresetInfo)
+
+PresetInfo makePresetInfo(int number, const QVariantMap &params);
+
 class YrgDevice : public QObject {
     Q_OBJECT
 
@@ -43,6 +73,7 @@ public slots:
     void writeStringGain(int sub, int value);
     void writeCustomTuning(const QVariantList &notes);
     void selectPreset(int number);
+    void dumpAllPresets(int restorePreset);
     void savePreset();
     void resetCurrentPreset();
     void resetAllPresets();
@@ -56,6 +87,9 @@ signals:
     void gainResult(int sub, bool ok, const QString &error);
     void tuningResult(bool ok, const QString &error);
     void presetSelected(bool ok, const QString &error);
+    void presetInfoReady(const PresetInfo &info);
+    void presetDumpProgress(int current, int total);
+    void presetDumpFinished(bool ok, const QString &error, int readCount);
     void saved(bool ok, const QString &error);
     void resetFinished(bool allPresets, bool ok, const QString &error);
     void parametersApplied(bool ok, const QString &error, int appliedCount);

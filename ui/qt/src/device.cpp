@@ -798,11 +798,65 @@ struct YrgDevice::Impl {
         tuning.base = base;
         return tuning;
     }
+
+    PresetInfo readPresetInfo(int number, int settleMs) {
+        PresetInfo info;
+        info.number = number;
+        QString error;
+        if (!open(error)) {
+            info.error = error;
+            return info;
+        }
+        if (!sendRaw(selectPresetFrame(number), error)) {
+            close();
+            info.error = error;
+            return info;
+        }
+        if (settleMs > 0) QThread::msleep(static_cast<unsigned long>(settleMs));
+        const DeviceState state = readState();
+        if (!state.ok) {
+            info.error = state.error;
+            return info;
+        }
+        info = makePresetInfo(number, state.params);
+        info.ok = true;
+        return info;
+    }
 };
+
+PresetInfo makePresetInfo(int number, const QVariantMap &params) {
+    PresetInfo info;
+    info.number = std::clamp(number, 1, 99);
+    info.ok = true;
+    info.openTuning = params.value(QStringLiteral("open_tuning")).toBool();
+    const int rawNumber = params.value(QStringLiteral("open_tuning_value"), 1).toInt();
+    info.openTuningValue = rawNumber >= 119 ? rawNumber - 128 : rawNumber;
+    const QVariantList custom = params.value(QStringLiteral("custom_tuning")).toList();
+    for (const QVariant &value : custom) info.customNotes.append(value.toInt());
+    info.patch = params.value(QStringLiteral("patch")).toInt();
+    info.midiChannel = params.value(QStringLiteral("midi_channel")).toInt();
+    info.volumeGuitar = params.value(QStringLiteral("volume_guitar")).toInt();
+    info.volumeSynth = params.value(QStringLiteral("volume_synth")).toInt();
+    info.volumeTrack = params.value(QStringLiteral("volume_track")).toInt();
+    info.guitarValue = params.value(QStringLiteral("guitar_value")).toInt();
+    info.synthValue = params.value(QStringLiteral("synth_value")).toInt();
+    info.track = params.value(QStringLiteral("track")).toInt();
+    info.velocity = params.value(QStringLiteral("velocity")).toInt();
+    info.transpose = params.value(QStringLiteral("transpose")).toInt();
+    info.guitarOn = params.value(QStringLiteral("guitar_on")).toBool();
+    info.synthOn = params.value(QStringLiteral("synth_on")).toBool();
+    info.youRock = params.value(QStringLiteral("you_rock")).toBool();
+    info.tapMode = params.value(QStringLiteral("tap_mode")).toBool();
+    info.slideMode = params.value(QStringLiteral("slide_mode")).toBool();
+    info.leftHanded = params.value(QStringLiteral("left_handed")).toBool();
+    info.params = params;
+    return info;
+}
 
 YrgDevice::YrgDevice(const QString &preferredPort, QObject *parent)
     : QObject(parent), d(std::make_unique<Impl>()) {
     d->preferredPort = preferredPort;
+    qRegisterMetaType<PresetInfo>("PresetInfo");
 }
 
 YrgDevice::~YrgDevice() = default;
@@ -880,6 +934,45 @@ void YrgDevice::selectPreset(int number) {
         return;
     }
     emit presetSelected(true, {});
+}
+
+void YrgDevice::dumpAllPresets(int restorePreset) {
+    const int restore = std::clamp(restorePreset, 1, 99);
+    QString error;
+    if (!d->open(error)) {
+        emit presetDumpFinished(false, error, 0);
+        return;
+    }
+    int readCount = 0;
+    for (int number = 1; number <= 99; ++number) {
+        const PresetInfo info = d->readPresetInfo(number, 60);
+        if (!info.ok) {
+            QString ignored;
+            if (d->open(ignored)) {
+                d->sendRaw(selectPresetFrame(restore), ignored);
+                QThread::msleep(60);
+            }
+            emit presetDumpFinished(false,
+                                    QStringLiteral("Preset %1: %2").arg(number).arg(info.error),
+                                    readCount);
+            return;
+        }
+        ++readCount;
+        emit presetInfoReady(info);
+        emit presetDumpProgress(number, 99);
+    }
+    QString restoreError;
+    if (!d->sendRaw(selectPresetFrame(restore), restoreError)) {
+        d->close();
+        emit presetDumpFinished(false,
+                                QStringLiteral("Could not restore preset %1: %2")
+                                    .arg(restore)
+                                    .arg(restoreError),
+                                readCount);
+        return;
+    }
+    QThread::msleep(60);
+    emit presetDumpFinished(true, {}, readCount);
 }
 
 void YrgDevice::savePreset() {

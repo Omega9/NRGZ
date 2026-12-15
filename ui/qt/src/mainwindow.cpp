@@ -5,6 +5,7 @@
 
 #include <QAbstractItemView>
 #include <QCheckBox>
+#include <QColor>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QCloseEvent>
@@ -17,11 +18,13 @@
 #include <QFontMetrics>
 #include <QFormLayout>
 #include <QInputDialog>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
 #include <QMetaObject>
 #include <QPushButton>
@@ -112,6 +115,25 @@ const OpenTuningEntry kOpenTunings[] = {
     {64, "Twelfth Fret - E - CAPO"},
 };
 
+const OpenTuningEntry *findOpenTuningEntry(int number) {
+    for (const OpenTuningEntry &entry : kOpenTunings) {
+        if (entry.number == number) return &entry;
+    }
+    return nullptr;
+}
+
+QString noteLetters(const QVector<int> &notes) {
+    QStringList parts;
+    parts.reserve(notes.size());
+    for (int note : notes) {
+        QString name = midiNoteName(note);
+        int end = name.size();
+        while (end > 0 && name.at(end - 1).isDigit()) --end;
+        parts.append(name.left(end));
+    }
+    return parts.join(QLatin1Char(' '));
+}
+
 const int kStandardTuningNotes[6] = {40, 45, 50, 55, 59, 64};
 const int kOfficialTuningRange = 12;
 
@@ -119,6 +141,77 @@ bool isOfficialTuningNote(int stringIndex, int note) {
     if (stringIndex < 0 || stringIndex >= 6) return true;
     return note >= kStandardTuningNotes[stringIndex] - kOfficialTuningRange &&
            note <= kStandardTuningNotes[stringIndex] + kOfficialTuningRange;
+}
+
+QString reaperDataDirPath() {
+    QByteArray env = qgetenv("REAPER_RESOURCE_PATH");
+    QString resource;
+    if (!env.isEmpty()) {
+        resource = QString::fromLocal8Bit(env);
+    } else {
+#if defined(Q_OS_WIN)
+        QString base = qEnvironmentVariable("APPDATA");
+        if (base.isEmpty()) base = QDir::homePath() + QStringLiteral("/AppData/Roaming");
+        resource = QDir(base).filePath(QStringLiteral("REAPER"));
+#elif defined(Q_OS_MACOS) || defined(Q_OS_DARWIN)
+        resource = QDir(QDir::homePath())
+                       .filePath(QStringLiteral("Library/Application Support/REAPER"));
+#else
+        const QString xdg = qEnvironmentVariable("XDG_CONFIG_HOME");
+        const QString base = xdg.isEmpty() ? QDir::homePath() + QStringLiteral("/.config") : xdg;
+        resource = QDir(base).filePath(QStringLiteral("REAPER"));
+#endif
+    }
+    return QDir(resource).filePath(QStringLiteral("Data"));
+}
+
+// Writes the effective instrument base tuning and MIDI channel mode for the
+// REAPER JSFX panel into <REAPER>/Data/nrgz-base.txt (and the pointer file
+// naming it). No background process is needed: the file is refreshed whenever
+// this application reads the device or changes a tuning-related setting.
+void writeReaperStateFile(const QVector<int> &base, int channel) {
+    const QString dataDir = reaperDataDirPath();
+    if (!QDir().mkpath(dataDir)) return;
+    const QString statePath = QDir(dataDir).filePath(QStringLiteral("nrgz-base.txt"));
+    QStringList notes;
+    notes.reserve(base.size());
+    for (int note : base) notes << QString::number(std::clamp(note, 0, 127));
+    const QString text = QStringLiteral("%1\nchannel=%2\nupdated=%3\n")
+                             .arg(notes.join(QLatin1Char(' ')))
+                             .arg(std::clamp(channel, 0, 20))
+                             .arg(QDateTime::currentSecsSinceEpoch());
+    QSaveFile file(statePath);
+    if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        file.write(text.toUtf8());
+        file.commit();
+    }
+    const QString pointerPath = QDir(dataDir).filePath(QStringLiteral("nrgz-state-path.txt"));
+    QSaveFile pointer(pointerPath);
+    if (pointer.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        pointer.write(QDir(dataDir).absoluteFilePath(QStringLiteral("nrgz-base.txt")).toUtf8());
+        pointer.commit();
+    }
+}
+
+// Exports the shared tuning library (tunings.ini) in the flat form read by
+// the REAPER JSFX preset selector: alternating lines (name, six MIDI notes).
+void writeReaperTuningsLibrary(const QVector<TuningLibraryEntry> &entries) {
+    const QString dataDir = reaperDataDirPath();
+    if (!QDir().mkpath(dataDir)) return;
+    QStringList lines;
+    for (const TuningLibraryEntry &entry : entries) {
+        if (entry.notes.size() < 6) continue;
+        const QString name = entry.name.simplified();
+        if (name.isEmpty()) continue;
+        lines << name;
+        lines << formatMidiNotes(entry.notes);
+    }
+    const QString text = lines.isEmpty() ? QString() : lines.join(QLatin1Char('\n')) + QLatin1Char('\n');
+    QSaveFile file(QDir(dataDir).filePath(QStringLiteral("nrgz-tunings.txt")));
+    if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        file.write(text.toUtf8());
+        file.commit();
+    }
 }
 
 }  // namespace
@@ -269,10 +362,14 @@ void MainWindow::initializeUi() {
             [this](int value) { updateVelocityCaption(QStringLiteral("velocity_table_midi"), value); });
 
     connect(ui->getPresetButton, &QPushButton::clicked, this, [this]() {
-        const int number = presetSpin_->value();
-        setStatus(QStringLiteral("Selecting preset %1…").arg(number));
-        QMetaObject::invokeMethod(device_, "selectPreset", Qt::QueuedConnection, Q_ARG(int, number));
+        loadPreset(presetSpin_->value());
     });
+    connect(ui->presetList, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
+        if (!item || dumpingPresets_) return;
+        const int number = item->data(Qt::UserRole).toInt();
+        if (number >= 1 && number <= 99) loadPreset(number);
+    });
+    connect(ui->presetDumpButton, &QPushButton::clicked, this, &MainWindow::downloadAllPresets);
     connect(ui->refreshButton, &QPushButton::clicked, this, &MainWindow::refresh);
     connect(ui->midiButton, &QPushButton::clicked, this, [this]() {
         QMetaObject::invokeMethod(device_, "requestInfo", Qt::QueuedConnection);
@@ -293,6 +390,8 @@ void MainWindow::initializeUi() {
     connect(ui->tuningReloadButton, &QPushButton::clicked, this, [this]() { reloadTuningLibrary(true); });
     connect(ui->tuningNormalizeButton, &QPushButton::clicked, this, &MainWindow::normalizeTuningLibraryFile);
     reloadTuningLibrary(false);
+    initPresetList();
+    loadPresetCache();
 
     updateChannelList(1);
     updateWhammyLimit();
@@ -312,6 +411,9 @@ void MainWindow::connectDevice() {
     connect(device_, &YrgDevice::gainResult, this, &MainWindow::onGainResult);
     connect(device_, &YrgDevice::tuningResult, this, &MainWindow::onTuningResult);
     connect(device_, &YrgDevice::presetSelected, this, &MainWindow::onPresetSelected);
+    connect(device_, &YrgDevice::presetInfoReady, this, &MainWindow::onPresetInfoReady);
+    connect(device_, &YrgDevice::presetDumpProgress, this, &MainWindow::onPresetDumpProgress);
+    connect(device_, &YrgDevice::presetDumpFinished, this, &MainWindow::onPresetDumpFinished);
     connect(device_, &YrgDevice::saved, this, &MainWindow::onSaved);
     connect(device_, &YrgDevice::resetFinished, this, &MainWindow::onResetFinished);
     connect(device_, &YrgDevice::parametersApplied, this, &MainWindow::onParametersApplied);
@@ -419,6 +521,7 @@ void MainWindow::reloadTuningLibrary(bool interactive) {
     tuningLibraryWarnings_ = load.warnings;
     if (!error.isEmpty()) {
         refreshTuningLibraryCombo();
+        writeReaperTuningsLibrary(tuningLibraryEntries_);
         const QString tip = QStringLiteral("Tuning library file: %1\n\n%2").arg(path, error);
         ui->tuningLibraryHead->setToolTip(tip);
         ui->tuningLibraryCombo->setToolTip(tip);
@@ -470,6 +573,7 @@ void MainWindow::reloadTuningLibrary(bool interactive) {
     }
     tuningLibraryEntries_ += load.entries;
     refreshTuningLibraryCombo(previousName);
+    writeReaperTuningsLibrary(tuningLibraryEntries_);
 
     QString tip = QStringLiteral("Tuning library: %1 tuning(s)\nEditable file: %2\n"
                                  "Sections: [Name], midi_notes = 0..127, notes = note names (C4 = 60), optional open_tuning = 0..64")
@@ -525,6 +629,294 @@ void MainWindow::refreshTuningLibraryCombo(const QString &selectName) {
         ui->tuningApplyButton->setEnabled(true);
         combo->setCurrentIndex(selected >= 0 ? selected : 0);
     }
+}
+
+void MainWindow::initPresetList() {
+    if (!ui->presetList) return;
+    presetInfos_.clear();
+    presetInfos_.resize(100);
+    const QSignalBlocker blocker(ui->presetList);
+    ui->presetList->clear();
+    for (int number = 1; number <= 99; ++number) {
+        PresetInfo info;
+        info.number = number;
+        presetInfos_[number] = info;
+        auto *item = new QListWidgetItem();
+        item->setText(presetRowText(info));
+        item->setData(Qt::UserRole, number);
+        item->setSizeHint(QSize(0, 40));
+        item->setForeground(QColor(QStringLiteral("#6f8192")));
+        item->setToolTip(presetTooltip(info));
+        ui->presetList->addItem(item);
+    }
+}
+
+void MainWindow::loadPreset(int number) {
+    if (dumpingPresets_) return;
+    number = std::clamp(number, 1, 99);
+    if (presetSpin_) presetSpin_->setValue(number);
+    if (ui->presetList && ui->presetList->count() >= number) {
+        const QSignalBlocker blocker(ui->presetList);
+        ui->presetList->setCurrentRow(number - 1);
+    }
+    setStatus(QStringLiteral("Selecting preset %1…").arg(number));
+    QMetaObject::invokeMethod(device_, "selectPreset", Qt::QueuedConnection, Q_ARG(int, number));
+}
+
+QString MainWindow::presetTuningTitle(const PresetInfo &info) const {
+    if (!info.ok) return QString();
+    if (!info.openTuning) return QStringLiteral("Standard E");
+    if (info.openTuningValue < 0) {
+        if (info.customNotes.size() == 6) {
+            for (const TuningLibraryEntry &entry : tuningLibraryEntries_) {
+                if (entry.notes == info.customNotes) return entry.name;
+            }
+        }
+        return QStringLiteral("Custom tuning %1").arg(-info.openTuningValue);
+    }
+    if (const OpenTuningEntry *entry = findOpenTuningEntry(info.openTuningValue)) {
+        const QString full = QString::fromLatin1(entry->name);
+        const int colon = full.indexOf(':');
+        if (colon > 0) return full.left(colon).trimmed();
+        return full;
+    }
+    return QStringLiteral("Tuning %1").arg(info.openTuningValue);
+}
+
+QString MainWindow::presetTuningNotes(const PresetInfo &info) const {
+    if (!info.ok) return QString();
+    if (!info.openTuning) return QStringLiteral("E A D G B E");
+    if (info.openTuningValue >= 0) {
+        if (const OpenTuningEntry *entry = findOpenTuningEntry(info.openTuningValue)) {
+            const QString full = QString::fromLatin1(entry->name);
+            const int colon = full.indexOf(':');
+            if (colon >= 0) {
+                const QString notes = full.mid(colon + 1).trimmed();
+                if (!notes.isEmpty()) return notes;
+            }
+        }
+    }
+    if (info.customNotes.size() == 6) return noteLetters(info.customNotes);
+    return QStringLiteral("—");
+}
+
+QString MainWindow::presetRowText(const PresetInfo &info) const {
+    const QString number = QStringLiteral("%1").arg(info.number, 3, 10, QLatin1Char('0'));
+    if (!info.ok) return QStringLiteral("%1  —").arg(number);
+    QString line2 = presetTuningNotes(info);
+    if (info.patch > 0) line2 += QStringLiteral("  ·  Patch %1").arg(info.patch);
+    if (info.midiChannel > 0) line2 += QStringLiteral("  ·  Ch %1").arg(info.midiChannel);
+    return QStringLiteral("%1  %2\n%3").arg(number, presetTuningTitle(info), line2);
+}
+
+QString MainWindow::presetTooltip(const PresetInfo &info) const {
+    if (!info.ok) {
+        return QStringLiteral("Preset %1 — not read yet.\nClick to select it and read it from the guitar.")
+            .arg(info.number);
+    }
+    QStringList lines;
+    lines << QStringLiteral("Preset %1").arg(info.number);
+    lines << QStringLiteral("Tuning: %1 — %2").arg(presetTuningTitle(info), presetTuningNotes(info));
+    lines << QStringLiteral("Open Tuning: %1 (number %2)")
+                 .arg(info.openTuning ? QStringLiteral("on") : QStringLiteral("off"))
+                 .arg(info.openTuningValue);
+    lines << QStringLiteral("Patch %1 · MIDI channel %2").arg(info.patch).arg(info.midiChannel);
+    lines << QStringLiteral("Guitar sound %1 · Synth sound %2").arg(info.guitarValue).arg(info.synthValue);
+    lines << QStringLiteral("Volumes: guitar %1, synth %2, track %3")
+                 .arg(info.volumeGuitar)
+                 .arg(info.volumeSynth)
+                 .arg(info.volumeTrack);
+    lines << QStringLiteral("Transpose %1 · Track %2 · Velocity %3")
+                 .arg(info.transpose)
+                 .arg(info.track)
+                 .arg(info.velocity);
+    QStringList flags;
+    if (info.guitarOn) flags << QStringLiteral("Guitar");
+    if (info.synthOn) flags << QStringLiteral("Synth");
+    if (info.youRock) flags << QStringLiteral("You Rock");
+    if (info.tapMode) flags << QStringLiteral("Tap");
+    if (info.slideMode) flags << QStringLiteral("Slide");
+    if (info.leftHanded) flags << QStringLiteral("Left-handed");
+    lines << QStringLiteral("Modes: %1")
+                 .arg(flags.isEmpty() ? QStringLiteral("none") : flags.join(QStringLiteral(", ")));
+    return lines.join(QLatin1Char('\n'));
+}
+
+void MainWindow::updatePresetListItem(int number) {
+    if (!ui->presetList || number < 1 || number > 99 || number >= presetInfos_.size()) return;
+    QListWidgetItem *item = ui->presetList->item(number - 1);
+    if (!item) return;
+    const PresetInfo &info = presetInfos_.at(number);
+    item->setText(presetRowText(info));
+    item->setToolTip(presetTooltip(info));
+    const bool current = presetSpin_ && presetSpin_->value() == number;
+    QColor color;
+    if (!info.ok) color = QColor(QStringLiteral("#6f8192"));
+    else if (current) color = QColor(QStringLiteral("#a9f56f"));
+    else color = QColor(QStringLiteral("#dce8f2"));
+    item->setForeground(color);
+    QFont font = item->font();
+    font.setBold(info.ok && current);
+    item->setFont(font);
+}
+
+void MainWindow::updatePresetFromParams(int fallbackNumber, const QVariantMap &params) {
+    const PresetInfo info = makePresetInfo(fallbackNumber, params);
+    if (info.number < 1 || info.number > 99) return;
+    const int previous = activePreset_;
+    if (presetInfos_.size() < 100) presetInfos_.resize(100);
+    presetInfos_[info.number] = info;
+    activePreset_ = info.number;
+    if (previous != activePreset_) updatePresetListItem(previous);
+    updatePresetListItem(activePreset_);
+    if (ui->presetList && ui->presetList->count() >= activePreset_) {
+        const QSignalBlocker blocker(ui->presetList);
+        ui->presetList->setCurrentRow(activePreset_ - 1);
+        if (QListWidgetItem *item = ui->presetList->item(activePreset_ - 1)) {
+            ui->presetList->scrollToItem(item, QAbstractItemView::PositionAtCenter);
+        }
+    }
+}
+
+QString MainWindow::presetCachePath() const {
+    return QDir(nrgzConfigDir()).filePath(QStringLiteral("presets.json"));
+}
+
+bool MainWindow::loadPresetCache() {
+    const QString path = presetCachePath();
+    QFile file(path);
+    if (!file.exists() || !file.open(QIODevice::ReadOnly)) return false;
+    QJsonParseError parseError {};
+    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) return false;
+    const QJsonObject root = doc.object();
+    if (root.value(QStringLiteral("format")).toString() !=
+            QLatin1String("nobody-rocks-guitar-zero-all-presets") ||
+        root.value(QStringLiteral("version")).toInt() != 1 ||
+        !root.value(QStringLiteral("presets")).isArray()) {
+        return false;
+    }
+    const QJsonArray presets = root.value(QStringLiteral("presets")).toArray();
+    if (presets.isEmpty()) return false;
+    if (presetInfos_.size() < 100) presetInfos_.resize(100);
+    int loaded = 0;
+    for (const QJsonValue &value : presets) {
+        if (!value.isObject()) continue;
+        const QJsonObject object = value.toObject();
+        const int number = object.value(QStringLiteral("preset")).toInt();
+        if (number < 1 || number > 99) continue;
+        const QVariantMap params = object.value(QStringLiteral("parameters")).toObject().toVariantMap();
+        PresetInfo info = makePresetInfo(number, params);
+        info.ok = true;
+        info.openTuning = object.value(QStringLiteral("open_tuning")).toBool(info.openTuning);
+        info.openTuningValue =
+            object.value(QStringLiteral("open_tuning_value")).toInt(info.openTuningValue);
+        info.patch = object.value(QStringLiteral("patch")).toInt(info.patch);
+        info.midiChannel = object.value(QStringLiteral("midi_channel")).toInt(info.midiChannel);
+        info.transpose = object.value(QStringLiteral("transpose")).toInt(info.transpose);
+        info.customNotes.clear();
+        for (const QJsonValue &note : object.value(QStringLiteral("custom_notes")).toArray()) {
+            info.customNotes.append(note.toInt());
+        }
+        info.params = params;
+        presetInfos_[number] = info;
+        updatePresetListItem(number);
+        ++loaded;
+    }
+    if (loaded > 0 && ui->presetSidebarHead) {
+        const QString when = root.value(QStringLiteral("saved_at")).toString();
+        QString tip = QStringLiteral("Cached presets: %1\nPress \"Get All Presets…\" to refresh from the guitar.")
+                          .arg(QDir::toNativeSeparators(path));
+        if (!when.isEmpty()) tip += QStringLiteral("\nSaved: %1").arg(when);
+        ui->presetSidebarHead->setToolTip(tip);
+    }
+    return loaded > 0;
+}
+
+void MainWindow::downloadAllPresets() {
+    if (dumpingPresets_) return;
+    if (!deviceReady_) {
+        QMessageBox::warning(this, QStringLiteral("Get All Presets"),
+                             QStringLiteral("No device is connected. Press Refresh and try again."));
+        return;
+    }
+    const QString cachePath = presetCachePath();
+    QMessageBox warning(this);
+    warning.setWindowTitle(QStringLiteral("Get All Presets"));
+    warning.setIcon(QMessageBox::Warning);
+    warning.setText(QStringLiteral("Read all 99 presets from the guitar?"));
+    warning.setInformativeText(QStringLiteral(
+        "This will switch through all 99 presets and read their settings one by one.\n"
+        "It is a long operation and may take several minutes. Do not disconnect the guitar "
+        "or turn it off while reading.\n\n"
+        "The result replaces:\n%1\nand is loaded automatically on the next launch until you "
+        "run Get All Presets again.\n\nThe currently selected preset will be restored "
+        "afterwards. Nothing is written to the guitar.")
+        .arg(QDir::toNativeSeparators(cachePath)));
+    auto *go = warning.addButton(QStringLiteral("Get All"), QMessageBox::AcceptRole);
+    auto *cancel = warning.addButton(QStringLiteral("Cancel"), QMessageBox::RejectRole);
+    warning.setDefaultButton(cancel);
+    warning.setEscapeButton(cancel);
+    warning.exec();
+    if (warning.clickedButton() != go) return;
+
+    presetDumpPath_ = cachePath;
+    presetDumpRestore_ = presetSpin_->value();
+    dumpingPresets_ = true;
+    if (ui->presetSidebarHead) ui->presetSidebarHead->setText(QStringLiteral("Presets — 0/99"));
+    ui->presetDumpButton->setEnabled(false);
+    ui->presetDumpButton->setText(QStringLiteral("Reading…"));
+    ui->presetList->setEnabled(false);
+    ui->getPresetButton->setEnabled(false);
+    ui->refreshButton->setEnabled(false);
+    setStatus(QStringLiteral("Reading all presets: 0/99…"));
+    QMetaObject::invokeMethod(device_, "dumpAllPresets", Qt::QueuedConnection,
+                              Q_ARG(int, presetDumpRestore_));
+}
+
+bool MainWindow::savePresetDump(const QString &path, QString &error) const {
+    QJsonArray presets;
+    for (int number = 1; number <= 99; ++number) {
+        if (number >= presetInfos_.size() || !presetInfos_.at(number).ok) {
+            error = QStringLiteral("Preset %1 was not read").arg(number);
+            return false;
+        }
+        const PresetInfo &info = presetInfos_.at(number);
+        QJsonObject object;
+        object.insert(QStringLiteral("preset"), info.number);
+        object.insert(QStringLiteral("tuning"), presetTuningTitle(info));
+        object.insert(QStringLiteral("tuning_notes"), presetTuningNotes(info));
+        object.insert(QStringLiteral("open_tuning"), info.openTuning);
+        object.insert(QStringLiteral("open_tuning_value"), info.openTuningValue);
+        object.insert(QStringLiteral("transpose"), info.transpose);
+        object.insert(QStringLiteral("patch"), info.patch);
+        object.insert(QStringLiteral("midi_channel"), info.midiChannel);
+        QVariantList custom;
+        for (int note : info.customNotes) custom.append(note);
+        object.insert(QStringLiteral("custom_notes"), QJsonArray::fromVariantList(custom));
+        object.insert(QStringLiteral("parameters"), QJsonObject::fromVariantMap(info.params));
+        presets.append(object);
+    }
+    QJsonObject root;
+    root.insert(QStringLiteral("format"), QStringLiteral("nobody-rocks-guitar-zero-all-presets"));
+    root.insert(QStringLiteral("version"), 1);
+    root.insert(QStringLiteral("scope"), QStringLiteral("all-presets"));
+    root.insert(QStringLiteral("scope_note"),
+                QStringLiteral("Contains all 99 presets (parameters shown in this panel), not a raw flash image."));
+    root.insert(QStringLiteral("saved_at"), QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
+    root.insert(QStringLiteral("preset_count"), presets.size());
+    root.insert(QStringLiteral("presets"), presets);
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) {
+        error = QStringLiteral("Cannot open %1 for writing").arg(path);
+        return false;
+    }
+    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    if (!file.commit()) {
+        error = QStringLiteral("Cannot write %1").arg(path);
+        return false;
+    }
+    return true;
 }
 
 void MainWindow::applySelectedTuning() {
@@ -795,6 +1187,10 @@ void MainWindow::normalizeTuningLibraryFile() {
 void MainWindow::writeScalar(const QString &key, const QVariant &value) {
     QMetaObject::invokeMethod(device_, "writeScalar", Qt::QueuedConnection,
                               Q_ARG(QString, key), Q_ARG(QVariant, value));
+    if (key == QLatin1String("transpose") || key == QLatin1String("open_tuning") ||
+        key == QLatin1String("open_tuning_value") || key == QLatin1String("midi_channel")) {
+        exportTuningState();
+    }
 }
 
 void MainWindow::refresh() {
@@ -889,6 +1285,24 @@ void MainWindow::sendTuning() {
     for (int note : tuningNotes_) notes.append(note);
     QMetaObject::invokeMethod(device_, "writeCustomTuning", Qt::QueuedConnection,
                               Q_ARG(QVariantList, notes));
+    exportTuningState();
+}
+
+void MainWindow::exportTuningState() {
+    QVector<int> notes;
+    const bool openTuning = ui && ui->openTuningOptionRadio &&
+                            ui->openTuningOptionRadio->isChecked();
+    if (openTuning && tuningNotes_.size() >= 6) {
+        notes = tuningNotes_;
+    } else {
+        for (int i = 0; i < 6; ++i) notes.append(kStandardTuningNotes[i]);
+    }
+    const int transpose = (ui && ui->transposeSpin) ? ui->transposeSpin->value() : 0;
+    QVector<int> base;
+    base.reserve(6);
+    for (int note : notes) base.append(std::clamp(note + transpose, 0, 127));
+    const int channel = channelSpin_ ? channelSpin_->value() : 0;
+    writeReaperStateFile(base, channel);
 }
 
 void MainWindow::selectCustomTuning() {
@@ -970,10 +1384,12 @@ void MainWindow::applyState(const DeviceState &state) {
     }
     deviceReady_ = true;
     const QVariantMap &params = state.params;
+    const int requestedPreset = presetSpin_->value();
     applying_ = true;
 
     if (params.contains(QStringLiteral("preset"))) {
-        presetSpin_->setValue(params.value(QStringLiteral("preset")).toInt());
+        const int reportedPreset = params.value(QStringLiteral("preset")).toInt();
+        if (reportedPreset >= 1 && reportedPreset <= 99) presetSpin_->setValue(reportedPreset);
     }
     if (params.contains(QStringLiteral("slide_range"))) {
         slideRangeSpin_->setValue(params.value(QStringLiteral("slide_range")).toInt());
@@ -1019,6 +1435,14 @@ void MainWindow::applyState(const DeviceState &state) {
     }
     updateTuningLabels();
     applying_ = false;
+    exportTuningState();
+    const int reportedPreset = params.contains(QStringLiteral("preset"))
+                                   ? params.value(QStringLiteral("preset")).toInt()
+                                   : 0;
+    const int currentPreset = (reportedPreset >= 1 && reportedPreset <= 99)
+                                  ? reportedPreset
+                                  : requestedPreset;
+    updatePresetFromParams(currentPreset, params);
 
     setStatus(QStringLiteral("Connected: %1 [%2]").arg(state.deviceName, state.backend));
 }
@@ -1048,6 +1472,54 @@ void MainWindow::onPresetSelected(bool ok, const QString &error) {
         return;
     }
     refresh();
+}
+
+void MainWindow::onPresetInfoReady(const PresetInfo &info) {
+    if (info.number < 1 || info.number > 99) return;
+    if (presetInfos_.size() < 100) presetInfos_.resize(100);
+    presetInfos_[info.number] = info;
+    updatePresetListItem(info.number);
+}
+
+void MainWindow::onPresetDumpProgress(int current, int total) {
+    if (!dumpingPresets_) return;
+    if (ui->presetSidebarHead) {
+        ui->presetSidebarHead->setText(QStringLiteral("Presets — %1/%2").arg(current).arg(total));
+    }
+    setStatus(QStringLiteral("Reading all presets: %1/%2…").arg(current).arg(total));
+}
+
+void MainWindow::onPresetDumpFinished(bool ok, const QString &error, int readCount) {
+    dumpingPresets_ = false;
+    if (ui->presetSidebarHead) ui->presetSidebarHead->setText(QStringLiteral("Presets (99)"));
+    ui->presetDumpButton->setEnabled(true);
+    ui->presetDumpButton->setText(QStringLiteral("Get All Presets…"));
+    ui->presetList->setEnabled(true);
+    ui->getPresetButton->setEnabled(true);
+    ui->refreshButton->setEnabled(true);
+    if (!ok) {
+        setStatus(QStringLiteral("Get all presets failed: %1").arg(error), true);
+        QMessageBox::warning(this, QStringLiteral("Get All Presets"),
+                             QStringLiteral("Get all presets failed:\n%1\n\nRead %2 of 99 presets. No file was saved.")
+                                 .arg(error)
+                                 .arg(readCount));
+        refresh();
+        return;
+    }
+    QString saveError;
+    if (!savePresetDump(presetDumpPath_, saveError)) {
+        setStatus(QStringLiteral("Preset backup error: %1").arg(saveError), true);
+        QMessageBox::warning(this, QStringLiteral("Get All Presets"),
+                             QStringLiteral("Cannot save backup file:\n%1").arg(saveError));
+        return;
+    }
+    const QString nativePath = QDir::toNativeSeparators(presetDumpPath_);
+    if (ui->presetSidebarHead) {
+        ui->presetSidebarHead->setToolTip(
+            QStringLiteral("Cached presets: %1\nPress \"Get All Presets…\" to refresh from the guitar.")
+                .arg(nativePath));
+    }
+    setStatus(QStringLiteral("Got all 99 presets; saved to %1").arg(nativePath));
 }
 
 void MainWindow::onSaved(bool ok, const QString &error) {

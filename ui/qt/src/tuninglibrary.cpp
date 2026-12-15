@@ -315,6 +315,28 @@ bool writeTextFile(const QString &path, const QString &text, QString &error) {
 
 }  // namespace
 
+QString nrgzConfigDir() {
+    const QString overrideDir = qEnvironmentVariable("NRGZ_CONFIG_DIR");
+    if (!overrideDir.isEmpty()) {
+        if (overrideDir == QLatin1String("~")) return QDir::homePath();
+        if (overrideDir.startsWith(QLatin1String("~/")) || overrideDir.startsWith(QLatin1String("~\\"))) {
+            return QDir::homePath() + overrideDir.mid(1);
+        }
+        return overrideDir;
+    }
+#if defined(Q_OS_WIN)
+    QString base = qEnvironmentVariable("APPDATA");
+    if (base.isEmpty()) base = QDir::homePath() + QStringLiteral("/AppData/Roaming");
+    return base + QStringLiteral("/omega9/nrgz");
+#elif defined(Q_OS_MACOS)
+    return QDir::homePath() + QStringLiteral("/Library/Application Support/omega9/nrgz");
+#else
+    QString base = qEnvironmentVariable("XDG_CONFIG_HOME");
+    if (base.isEmpty()) base = QDir::homePath() + QStringLiteral("/.config");
+    return base + QStringLiteral("/omega9/nrgz");
+#endif
+}
+
 QString tuningLibraryPath() {
     const QString overridePath = qEnvironmentVariable("NRGZ_TUNINGS");
     if (!overridePath.isEmpty()) return expandUser(overridePath);
