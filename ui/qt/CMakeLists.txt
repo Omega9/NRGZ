@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(nobody-rocks-guitar-zero VERSION 0.2.0 LANGUAGES CXX)
+project(nobody-rocks-guitar-zero VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -20,6 +20,7 @@ set(NRGZ_SOURCES
     src/main.cpp
     src/mainwindow.cpp
     src/device.cpp
+    src/tuninglibrary.cpp
     src/widgets.cpp
     mainwindow.ui
     resources.qrc

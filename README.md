@@ -69,7 +69,7 @@ Every message starts with `F0 00 01 67`.
 | write | `F0 00 01 67 00 <param> <value> F7` |
 | apply | `F0 00 01 67 00 10 F7` |
 | select preset | `F0 00 01 67 00 01 <n> F7` |
-| save preset | `F0 00 01 67 02 02 <n> F7` |
+| save preset | `00 10` (apply) + panic: All Notes Off (`7B`) and Reset All Controllers (`79`) on all 16 channels |
 
 Response checksum: `sum(bytes after F0 through the byte before chk) & 0x7F`.
 

@@ -33,8 +33,8 @@ backend instead of the native ALSA transport (useful for testing the
 cross-platform path).
 
 The application version is defined in one place — `project(nobody-rocks-guitar-zero VERSION
-0.2.0 ...)` in `ui/qt/CMakeLists.txt` — and is shown in the window title as
-`Nobody Rocks Guitar Zero v0.2.0`. Bump that single line when releasing a new
+0.3.0 ...)` in `ui/qt/CMakeLists.txt` — and is shown in the window title as
+`Nobody Rocks Guitar Zero v0.3.0`. Bump that single line when releasing a new
 version.
 
 On Linux the binary links dynamically against system Qt6 Widgets/Gui/Core and
@@ -81,6 +81,47 @@ Exit codes: `0` success, `2` device/port not found, `3` parameter read failed;
 on errors stdout is `{"ok":false,"error":"..."}`. `--port` works as in the GUI
 mode (`CLIENT:PORT` for ALSA, port index or name substring for RtMidi); without
 it the usual `you rock` auto-detection is used.
+
+## Bridge / script modes (`--print-config`, `--set`, `--once`, `--watch`)
+
+The actions and command-line keys of `bridge/nrgz_bridge.py` from NRGZ-JSFX are
+built into the panel, so on Windows and macOS neither Python nor the separate
+console bridge is required. These modes use `QCoreApplication`, print to
+stdout and exit without opening a window:
+
+```bash
+./ui/qt/build/nobody-rocks-guitar-zero --print-config
+./ui/qt/build/nobody-rocks-guitar-zero --set "40 45 50 55 59 64"
+./ui/qt/build/nobody-rocks-guitar-zero --once [--port PORT]
+./ui/qt/build/nobody-rocks-guitar-zero --watch [--port PORT] [--interval SECONDS]
+```
+
+- `--print-config` — show resolved config file, state file, pointer file,
+  device match, port and interval;
+- `--set NOTES` — write six notes (low E .. high E, `0..127`) to the state file
+  without touching the device;
+- `--once` — read the current tuning from the guitar once, write the effective
+  base notes to the state file and the pointer file, print the base line;
+- `--watch` — poll the guitar and update the state file whenever the base
+  changes (`Ctrl+C` stops it cleanly);
+- `--state FILE`, `--config FILE`, `--match TEXT`, `--interval SECONDS`,
+  `--quiet` — same meaning as in the Python bridge; `--port PORT` /
+  `--nrgz-port PORT` select a MIDI port (`CLIENT:PORT` on ALSA, index or name
+  substring for RtMidi); on ALSA any non-`CLIENT:PORT` value is treated as a
+  port/client name substring;
+- `--provider auto|qt` is accepted for compatibility (the built-in reader is
+  always the `qt` provider; `yrgctl` and `mido` exist only in the Python
+  bridge); `--nrgz DIR` and `--nrgz-binary FILE` are accepted and ignored.
+
+Path resolution matches the Python bridge: config defaults to
+`$NRGZ_CONFIG` / `$NRGZ_CONFIG_DIR` / platform config dir + `/omega9/nrgz/config`
+(keys `state_file`, `reaper_data_dir`, `interval`, `device_match`,
+`nrgz_port`); state file is `--state` → `$NRGZ_STATE` → config `state_file` →
+temp dir (`$XDG_RUNTIME_DIR/nrgz-base.txt` on Linux when set, otherwise the
+system temp dir); the pointer `nrgz-state-path.txt` is written into the REAPER
+`Data` directory (`$REAPER_RESOURCE_PATH`, config `reaper_data_dir`, or the
+platform REAPER resource dir). State format is unchanged: six note numbers and
+a newline; both files are written atomically.
 
 ## Editing the interface with the mouse — Qt Designer
 
@@ -138,8 +179,11 @@ Form notes:
   (`page index 01 value`), String Gain (`0A 0A sub value`) and Custom Tuning
   (`05 20 00 <6 notes> 00 00`).
 - **Get Preset** selects a preset on the device; **Show MIDI Config** shows
-  the active MIDI backend and ports; **Save Preset** sends `00 10` after confirmation;
-  **Quit** closes the window after confirmation.
+  the active MIDI backend and ports; **Save Preset** applies the current edits
+  (`00 10`) and commits the working copy to the current preset's flash memory
+  by sending All Notes Off (`7B`) + Reset All Controllers (`79`) on all 16
+  channels after confirmation; **Quit** closes the window after confirmation
+  without committing unsaved edits.
 - **Channel (mono)** wraps over 1–20 and updates the string list using the
   MIDI MONO layouts for channels 17–20.
 - **Whammy Bar** is limited by **Slide Range** (as in the original panel);
@@ -148,13 +192,52 @@ Form notes:
   values; the last spin box shifts all six notes by a delta and sends the new
   vector. The real guitar returns the full `05:20` response; the emulator
   returns a truncated response, so values there remain at their defaults.
+  The official panel limits each string to Standard E ±12 semitones
+  (E 28–52, A 33–57, D 38–62, G 43–67, B 47–71, E 52–76), while the device
+  itself accepts 0–127 via SysEx. Notes outside the official range are
+  highlighted amber and a warning is shown. Without the **Extended Custom
+  Tuning** checkbox enabled, out-of-range edits and shifts are rejected;
+  enabling it allows editing and sending values up to 0–127.
+- **Tuning Library** (under Custom Tuning): named tunings from `tunings.ini`
+  (path: `$NRGZ_TUNINGS` → `$NRGZ_CONFIG_DIR/tunings.ini` → platform config
+  dir `omega9/nrgz/tunings.ini`). Format: `[Name]` sections, `midi_notes = 0..127`
+  (six values), `notes = note names` (`C4 = 60`, sharps/flats and MIDI
+  numbers accepted), optional `open_tuning = 0..64`. If only one line is
+  present, the other is completed in memory; missing/invalid lines are
+  written only by **Save current…** or **Normalize**. If both lines are valid
+  but differ, **Reload** and **Normalize** ask `Use notes` / `Use midi_notes`
+  / `Skip`; `Skip` leaves the conflict in the file. Comments, unknown keys
+  and section order are preserved. **Apply** sends the six notes (`05 20`)
+  and, when the section has `open_tuning`, sets the Open Tuning number; an
+  extended tuning automatically enables **Extended Custom Tuning**. See
+  `ui/tunings.example.ini`. The NRGZ-JSFX bridge reads the same file
+  (`--tuning NAME`).
+- **GTDB links** (`Paste GTDB link` field and **Read link** button under
+  Tuning Library): paste a link such as `https://gtdb.org/dadgad` (also
+  `https://www.gtdb.org/...` or `/guitar-tuner/<code>`) and press Enter or
+  **Read link**. The link code is parsed locally without contacting the
+  site: letters `a`–`g` are the notes from the low string to the high
+  string, and `s` after a letter means sharp (`#`), e.g. `egsbfsbds` =
+  E G# B F# B D#. When the link has more than six strings, a dialog lets
+  you choose which six strings to use on the YRG-1000 (the last six are
+  preselected; any six in ascending low-to-high order are accepted). Links
+  with fewer than six strings are rejected. URL codes do not contain
+  octaves, so the panel picks octaves around the standard guitar registers
+  (E2 A2 D3 G3 B3 E4); adjust the Custom Tuning fields manually if needed.
+  A `?variation=` query parameter is ignored (noted in the status line).
+  The loaded tuning is sent to the device, and **Save current…** suggests
+  the name `GTDB <code>`.
 - **String Gain** is written per sub-index, one string at a time.
 - **ES (Trigger Sensitivity)** is displayed as `raw + 1` (as in the original
   panel); **Track # / Patch / MIDI Channel / Velocity Tables** are also `+1`,
   and **Transpose** is `raw − 64`.
 - Preset block: Guitar (`01:00`/`01:01`), Synth (`02:00`/`02:01`), You Rock
   (`08:00`/`08:01`) and Open Tuning (`05:00`/`05:01`) flags/values are read
-  and written; **Global Volume** (`00:02`) is wired as well.
+  and written; **Global Volume** (`00:02`) is wired as well. Under the Open
+  Tuning number there is a drop-down list of all tunings from the YRG-1000
+  manual (0–64, including #39 Robert Fripp / New Standard Tuning); choosing an
+  item sets the `05:01` number and changing the number selects the matching
+  item. Values outside 0–64 are shown as “(not in manual)”.
 - **Reset** resets the currently loaded preset (1 of 99) to factory defaults
   via `F0 00 01 67 16 18 F7`; **Reset All Presets** resets all 99 presets via
   `F0 00 01 67 18 F7`. Both ask for confirmation and were verified on the
@@ -187,6 +270,12 @@ Form notes:
   Reset sent `16 18`, Reset All sent `18`, a state JSON saved the current
   preset only, loading a file for another preset was refused, and loading the
   matching file wrote the saved parameters back.
+- Tuning Library was verified on the emulator under Xvfb: notes-only and
+  midi_notes-only sections load; **Apply** sent `05 20 ...` and `05 01 27`
+  for `open_tuning = 39`; an extended tuning checked **Extended Custom
+  Tuning**; **Save current…** filled missing lines; conflict resolution with
+  `Use notes` and **Normalize** synchronized `[Conflict]` to
+  `40 45 50 55 59 63` while preserving comments and `description`.
 
 ## Limitations
 

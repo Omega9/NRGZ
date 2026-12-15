@@ -667,15 +667,33 @@ struct YrgDevice::Impl {
             return false;
         }
         if (!preferredPort.isEmpty()) {
-            const QStringList parts = preferredPort.split(':');
-            const int wantClient = parts.value(0).toInt();
-            const int wantPort = parts.size() > 1 ? parts.value(1).toInt() : 0;
+            const int colon = preferredPort.indexOf(':');
+            bool numericPort = false;
+            int wantClient = 0;
+            int wantPort = 0;
+            if (colon > 0 && colon + 1 < preferredPort.size()) {
+                bool okClient = false;
+                bool okPort = false;
+                wantClient = preferredPort.left(colon).toInt(&okClient, 0);
+                wantPort = preferredPort.mid(colon + 1).toInt(&okPort, 0);
+                numericPort = okClient && okPort;
+            }
             QVector<Candidate> filtered;
             for (const Candidate &candidate : candidates) {
-                if (candidate.client == wantClient && candidate.port == wantPort) filtered.append(candidate);
+                if (numericPort) {
+                    if (candidate.client == wantClient && candidate.port == wantPort) {
+                        filtered.append(candidate);
+                    }
+                } else if (candidate.clientName.contains(preferredPort, Qt::CaseInsensitive) ||
+                           candidate.portName.contains(preferredPort, Qt::CaseInsensitive)) {
+                    filtered.append(candidate);
+                }
             }
             if (filtered.isEmpty()) {
-                error = QStringLiteral("ALSA port %1 not found").arg(preferredPort);
+                error = numericPort
+                            ? QStringLiteral("ALSA port %1 not found").arg(preferredPort)
+                            : QStringLiteral("no ALSA sequencer port matching \"%1\"")
+                                  .arg(preferredPort);
                 return false;
             }
             candidates = filtered;
@@ -869,6 +887,22 @@ void YrgDevice::savePreset() {
         emit saved(false, error);
         return;
     }
+    QThread::msleep(250);
+    static const int kPanicControllers[] = {0x7B, 0x79};
+    for (int channel = 0; channel < 16; ++channel) {
+        for (int controller : kPanicControllers) {
+            QByteArray frame;
+            frame.append(char(0xB0 | channel));
+            frame.append(char(controller));
+            frame.append(char(0x00));
+            if (!d->sendRaw(frame, error)) {
+                d->close();
+                emit saved(false, error);
+                return;
+            }
+        }
+    }
+    QThread::msleep(150);
     emit saved(true, {});
 }
 

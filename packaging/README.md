@@ -62,14 +62,14 @@ By default this is `Omega9` / `NRGZ`; override with `GITHUB_REPO_OWNER`,
 `GITHUB_REPO_NAME` or `APPIMAGE_UPDATE_INFO`. Check the embedded value with:
 
 ```bash
-./dist/Nobody-Rocks-Guitar-Zero-0.2.0-x86_64.AppImage --appimage-updateinformation
+./dist/Nobody-Rocks-Guitar-Zero-0.3.0-x86_64.AppImage --appimage-updateinformation
 ```
 
 For updates to work, publish **both** the AppImage and the matching
 `.AppImage.zsync` as assets of a GitHub Release. AppImageUpdate /
 AppImageUpdater reads the embedded update information and downloads the delta
 from the `latest` GitHub Release. The workflow automatically publishes both
-files when a tag starting with `v` (for example `v0.2.0`) is pushed.
+files when a tag starting with `v` (for example `v0.3.0`) is pushed.
 
 The AppImage is built on Ubuntu 22.04 in CI, so it requires glibc 2.35 or newer
 (Ubuntu 22.04+, Debian 12+, Arch, Fedora 36+). The `linuxdeploy` /

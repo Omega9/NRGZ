@@ -3,17 +3,25 @@
 #include "ui_mainwindow.h"
 #include "widgets.h"
 
+#include <QAbstractItemView>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QCloseEvent>
 #include <QDateTime>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
+#include <QFontMetrics>
+#include <QFormLayout>
+#include <QInputDialog>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QMetaObject>
 #include <QPushButton>
@@ -22,10 +30,98 @@
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStandardPaths>
+#include <QStyle>
 #include <QThread>
 #include <QTimer>
+#include <QVBoxLayout>
 
 #include <algorithm>
+
+namespace {
+
+struct OpenTuningEntry {
+    int number;
+    const char *name;
+};
+
+const OpenTuningEntry kOpenTunings[] = {
+    {0, "Standard Tuning: E A D G B E"},
+    {1, "Standard Tuning: E A D G B E"},
+    {2, "Rock E Tuning: E B E G# B E"},
+    {3, "Open E Tuning: E A D G# B E"},
+    {4, "Open e minor: E B E G G E"},
+    {5, "E Guinnevere: E B D G A D"},
+    {6, "E Major add9: E G# E F# B B"},
+    {7, "Drop D on low E: D A D G B E"},
+    {8, "Drop D on E's: D A D G B D"},
+    {9, "Rock D: D A D G A D"},
+    {10, "Open D: D A D F# A D"},
+    {11, "Modal D: D A D G B D"},
+    {12, "Open Dmaj7: D A D F# A C#"},
+    {13, "Open D minor: D A D F A D"},
+    {14, "Open D minor7: D A D F A C"},
+    {15, "Open D5: D A D D A D"},
+    {16, "Open G: D G D G B D"},
+    {17, "Open G6 Drop D: D G D G B E"},
+    {18, "Modal G: D G D G C D"},
+    {19, "Open G minor: D G D G Bb D"},
+    {20, "Open G min 2: G Bb D G Bb D"},
+    {21, "Open G maj7: D-G-D-F#-B-D"},
+    {22, "Open G maj7 V2: D-G-D-G-D-F#"},
+    {23, "Open G sus4: D G C-G c d"},
+    {24, "Open G sus4 -2/lo-hi: D G C G C D"},
+    {25, "Open G5: D G D G D G"},
+    {26, "G add9: G G D G G A"},
+    {27, "G add9 2: D G D G A D"},
+    {28, "Cross-note G: D G D G Bb D"},
+    {29, "Dobro Open G: lo-hi; G-B-D-G-B-D"},
+    {30, "Cross Note A: E A E A C E"},
+    {31, "a Minor Pentatonic: A C D E G A"},
+    {32, "Open A: E A C# E A E"},
+    {33, "Open C: C G C G C E"},
+    {34, "Open C V2: C G E G C E"},
+    {35, "Hardcore C: C G C F A B#"},
+    {36, "Orkney C: C-G-D-G-C-D"},
+    {37, "G/C Hedges: C-G-D-G-B-D"},
+    {38, "C6 add9 Hedges: C-C-D-G-A-D"},
+    {39, "Robert Fripp tuning (New Standard Tuning): C G D A E G"},
+    {40, "Nashville: E A d g b e"},
+    {41, "Ostrich E: E E E E E E"},
+    {42, "Banjo Style in G: g G D G B D"},
+    {43, "Joni Style: G G D G B D"},
+    {44, "f minor: F-C-F-Ab-C-F"},
+    {45, "Bb add2 Sus4: Bb F C Eb F Bb"},
+    {46, "am7 add4: E A D G A C"},
+    {47, "Lute tuning: E A D F# B E"},
+    {48, "Hedges B6: C# G# D# E G# D#"},
+    {49, "Hedges b min9 sus4: B F# C# E A A"},
+    {50, "Hedges Bbadd2sus4: Bb F C Eb F Bb"},
+    {51, "Low - D - CAPO"},
+    {52, "Low - Eb - CAPO"},
+    {53, "First Fret - F - CAPO"},
+    {54, "Second Fret - F# - CAPO"},
+    {55, "Third Fret - G - CAPO"},
+    {56, "Fourth Fret - G# - CAPO"},
+    {57, "Fifth Fret - A - CAPO"},
+    {58, "Sixth Fret - A# - CAPO"},
+    {59, "Seventh Fret - B - CAPO"},
+    {60, "Eighth Fret - C - CAPO"},
+    {61, "Ninth Fret - C# - CAPO"},
+    {62, "Tenth Fret - D - CAPO"},
+    {63, "Eleventh Fret - D# - CAPO"},
+    {64, "Twelfth Fret - E - CAPO"},
+};
+
+const int kStandardTuningNotes[6] = {40, 45, 50, 55, 59, 64};
+const int kOfficialTuningRange = 12;
+
+bool isOfficialTuningNote(int stringIndex, int note) {
+    if (stringIndex < 0 || stringIndex >= 6) return true;
+    return note >= kStandardTuningNotes[stringIndex] - kOfficialTuningRange &&
+           note <= kStandardTuningNotes[stringIndex] + kOfficialTuningRange;
+}
+
+}  // namespace
 
 MainWindow::MainWindow(const QString &preferredPort, QWidget *parent)
     : QMainWindow(parent), preferredPort_(preferredPort) {
@@ -63,6 +159,8 @@ void MainWindow::initializeUi() {
     channelList_ = ui->channelList;
     statusLabel_ = ui->statusLabel;
 
+    populateOpenTuningList();
+
     presetSpin_->setWrappingEnabled(true);
     ui->trackSpin->setWrappingEnabled(true);
     channelSpin_->setWrappingEnabled(true);
@@ -73,6 +171,13 @@ void MainWindow::initializeUi() {
                     ui->tuningSpin3, ui->tuningSpin4, ui->tuningSpin5};
     tuningLabels_ = {ui->tuningNote0, ui->tuningNote1, ui->tuningNote2,
                      ui->tuningNote3, ui->tuningNote4, ui->tuningNote5};
+    for (int i = 0; i < tuningSpins_.size() && i < 6; ++i) {
+        tuningSpins_.at(i)->setToolTip(
+            QStringLiteral("MIDI note value of the %1-th string (official range %2–%3)")
+                .arg(i + 1)
+                .arg(kStandardTuningNotes[i] - kOfficialTuningRange)
+                .arg(kStandardTuningNotes[i] + kOfficialTuningRange));
+    }
     tuningNotes_.clear();
     for (SpinBox *spin : tuningSpins_) tuningNotes_.append(spin->value());
     tuningShift_ = tuningShiftSpin_->value();
@@ -118,6 +223,18 @@ void MainWindow::initializeUi() {
     bindRadio(QStringLiteral("you_rock"), ui->youRockOptionRadio);
     bindRadio(QStringLiteral("open_tuning"), ui->openTuningOptionRadio);
 
+    connect(ui->openTuningCombo, qOverload<int>(&QComboBox::currentIndexChanged), this,
+            [this](int index) {
+                if (applying_ || index < 0) return;
+                const int number = ui->openTuningCombo->itemData(index).toInt();
+                if (ui->openTuningValueSpin->value() != number) {
+                    ui->openTuningValueSpin->setValue(number);
+                }
+            });
+    connect(ui->openTuningValueSpin, qOverload<int>(&QSpinBox::valueChanged), this,
+            [this](int value) { syncOpenTuningCombo(value); });
+    syncOpenTuningCombo(ui->openTuningValueSpin->value());
+
     connect(channelSpin_, qOverload<int>(&QSpinBox::valueChanged), this, [this](int value) {
         updateChannelList(value);
     });
@@ -139,6 +256,9 @@ void MainWindow::initializeUi() {
     }
     connect(tuningShiftSpin_, qOverload<int>(&QSpinBox::valueChanged), this, [this](int value) {
         onTuningShiftChanged(value);
+    });
+    connect(ui->extendedTuningCheck, &QCheckBox::toggled, this, [this](bool) {
+        updateTuningRangeHints();
     });
 
     connect(ui->velocityTableGuitarSpin, qOverload<int>(&QSpinBox::valueChanged), this,
@@ -163,6 +283,16 @@ void MainWindow::initializeUi() {
     connect(ui->resetAllButton, &QPushButton::clicked, this, &MainWindow::confirmResetAll);
     connect(ui->saveStateButton, &QPushButton::clicked, this, &MainWindow::saveStateFile);
     connect(ui->loadStateButton, &QPushButton::clicked, this, &MainWindow::loadStateFile);
+
+    ui->tuningLibraryCombo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    ui->tuningLibraryCombo->setMinimumContentsLength(10);
+    connect(ui->tuningApplyButton, &QPushButton::clicked, this, &MainWindow::applySelectedTuning);
+    connect(ui->gtdbReadButton, &QPushButton::clicked, this, &MainWindow::readGtdbLink);
+    connect(ui->gtdbLinkEdit, &QLineEdit::returnPressed, this, &MainWindow::readGtdbLink);
+    connect(ui->tuningSaveButton, &QPushButton::clicked, this, &MainWindow::saveCurrentTuning);
+    connect(ui->tuningReloadButton, &QPushButton::clicked, this, [this]() { reloadTuningLibrary(true); });
+    connect(ui->tuningNormalizeButton, &QPushButton::clicked, this, &MainWindow::normalizeTuningLibraryFile);
+    reloadTuningLibrary(false);
 
     updateChannelList(1);
     updateWhammyLimit();
@@ -213,6 +343,443 @@ void MainWindow::bindRadio(const QString &key, QRadioButton *radio) {
     });
 }
 
+void MainWindow::populateOpenTuningList() {
+    QComboBox *combo = ui->openTuningCombo;
+    if (!combo) return;
+    QSignalBlocker blocker(combo);
+    combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    combo->setMinimumContentsLength(8);
+    combo->clear();
+    for (const OpenTuningEntry &entry : kOpenTunings) {
+        const QString text = QStringLiteral("%1. %2")
+                                 .arg(entry.number)
+                                 .arg(QString::fromLatin1(entry.name));
+        combo->addItem(text, entry.number);
+    }
+}
+
+void MainWindow::syncOpenTuningCombo(int number) {
+    QComboBox *combo = ui->openTuningCombo;
+    if (!combo) return;
+    const QSignalBlocker blocker(combo);
+    int dynamicIndex = -1;
+    if (combo->count() > 0) {
+        const int last = combo->count() - 1;
+        if (combo->itemData(last, Qt::UserRole + 1).toBool()) dynamicIndex = last;
+    }
+    int index = -1;
+    for (int i = 0; i < combo->count(); ++i) {
+        if (i == dynamicIndex) continue;
+        if (combo->itemData(i).toInt() == number) {
+            index = i;
+            break;
+        }
+    }
+    if (index >= 0) {
+        if (dynamicIndex >= 0) combo->removeItem(dynamicIndex);
+        combo->setCurrentIndex(index);
+    } else {
+        const QString text = QStringLiteral("%1. (not in manual)").arg(number);
+        if (dynamicIndex >= 0) {
+            combo->setItemText(dynamicIndex, text);
+            combo->setItemData(dynamicIndex, number, Qt::UserRole);
+            combo->setCurrentIndex(dynamicIndex);
+        } else {
+            combo->addItem(text, number);
+            const int added = combo->count() - 1;
+            combo->setItemData(added, true, Qt::UserRole + 1);
+            combo->setCurrentIndex(added);
+        }
+    }
+    if (combo->currentIndex() >= 0) {
+        combo->setToolTip(QStringLiteral("Currently selected tuning:\n%1")
+                              .arg(combo->currentText()));
+    }
+}
+
+void MainWindow::reloadTuningLibrary(bool interactive) {
+    const QString path = tuningLibraryPath();
+    QString previousName;
+    if (ui->tuningLibraryCombo && ui->tuningLibraryCombo->currentIndex() >= 0) {
+        const int previousIndex = ui->tuningLibraryCombo->itemData(ui->tuningLibraryCombo->currentIndex()).toInt();
+        if (previousIndex >= 0 && previousIndex < tuningLibraryEntries_.size()) {
+            previousName = tuningLibraryEntries_.at(previousIndex).name;
+        }
+    }
+    QString error;
+    const TuningLibraryLoad load = loadTuningLibrary(path, error);
+    tuningLibraryEntries_.clear();
+    tuningLibraryWarnings_ = load.warnings;
+    if (!error.isEmpty()) {
+        refreshTuningLibraryCombo();
+        const QString tip = QStringLiteral("Tuning library file: %1\n\n%2").arg(path, error);
+        ui->tuningLibraryHead->setToolTip(tip);
+        ui->tuningLibraryCombo->setToolTip(tip);
+        if (interactive) {
+            QMessageBox::warning(this, QStringLiteral("Tuning Library"), error);
+            setStatus(QStringLiteral("Tuning library error: %1").arg(error), true);
+        }
+        return;
+    }
+
+    for (const TuningLibraryConflict &conflict : load.conflicts) {
+        const QString key = conflict.name.toLower();
+        QVector<int> chosen;
+        bool hasChosen = false;
+        if (tuningConflictChoices_.contains(key)) {
+            chosen = tuningConflictChoices_.value(key);
+            hasChosen = true;
+        } else if (interactive) {
+            QMessageBox box(this);
+            box.setWindowTitle(QStringLiteral("Tuning library conflict"));
+            box.setText(QStringLiteral("Tuning \"%1\" has different notes and midi_notes:\n\n"
+                                       "notes: %2\nmidi_notes: %3\n\nWhich one should be used?")
+                            .arg(conflict.name, formatNoteNames(conflict.notesFromNotes),
+                                 formatMidiNotes(conflict.notesFromMidi)));
+            box.setIcon(QMessageBox::Warning);
+            auto *useNotes = box.addButton(QStringLiteral("Use notes"), QMessageBox::AcceptRole);
+            auto *useMidi = box.addButton(QStringLiteral("Use midi_notes"), QMessageBox::AcceptRole);
+            auto *skip = box.addButton(QStringLiteral("Skip"), QMessageBox::RejectRole);
+            box.exec();
+            if (box.clickedButton() == useNotes) {
+                chosen = conflict.notesFromNotes;
+                hasChosen = true;
+            } else if (box.clickedButton() == useMidi) {
+                chosen = conflict.notesFromMidi;
+                hasChosen = true;
+            }
+            Q_UNUSED(skip);
+        }
+        if (hasChosen) {
+            tuningConflictChoices_.insert(key, chosen);
+            TuningLibraryEntry entry;
+            entry.name = conflict.name;
+            entry.notes = chosen;
+            tuningLibraryEntries_.append(entry);
+        } else {
+            tuningLibraryWarnings_.append(
+                QStringLiteral("[%1]: notes and midi_notes differ (skipped)").arg(conflict.name));
+        }
+    }
+    tuningLibraryEntries_ += load.entries;
+    refreshTuningLibraryCombo(previousName);
+
+    QString tip = QStringLiteral("Tuning library: %1 tuning(s)\nEditable file: %2\n"
+                                 "Sections: [Name], midi_notes = 0..127, notes = note names (C4 = 60), optional open_tuning = 0..64")
+                      .arg(tuningLibraryEntries_.size())
+                      .arg(path);
+    if (!load.exists) tip += QStringLiteral("\nFile does not exist yet — use Save current…");
+    if (load.needsNormalize) tip += QStringLiteral("\nMissing or invalid fields can be completed with Normalize.");
+    if (!tuningLibraryWarnings_.isEmpty()) {
+        tip += QStringLiteral("\n\nWarnings:\n") + tuningLibraryWarnings_.join(QStringLiteral("\n"));
+    }
+    ui->tuningLibraryHead->setToolTip(tip);
+    ui->tuningLibraryCombo->setToolTip(tip);
+
+    if (interactive) {
+        if (!tuningLibraryWarnings_.isEmpty()) {
+            QMessageBox::warning(this, QStringLiteral("Tuning Library"),
+                                 tuningLibraryWarnings_.join(QStringLiteral("\n")));
+        }
+        setStatus(load.exists
+                      ? QStringLiteral("Tuning library loaded: %1 tuning(s)").arg(tuningLibraryEntries_.size())
+                      : QStringLiteral("Tuning library not found: %1").arg(path));
+    }
+}
+
+void MainWindow::refreshTuningLibraryCombo(const QString &selectName) {
+    QComboBox *combo = ui->tuningLibraryCombo;
+    if (!combo) return;
+    QString wanted = selectName;
+    if (wanted.isEmpty() && combo->currentIndex() >= 0) {
+        const int idx = combo->itemData(combo->currentIndex()).toInt();
+        if (idx >= 0 && idx < tuningLibraryEntries_.size()) wanted = tuningLibraryEntries_.at(idx).name;
+    }
+    const QSignalBlocker blocker(combo);
+    combo->clear();
+    int selected = -1;
+    for (int i = 0; i < tuningLibraryEntries_.size(); ++i) {
+        const TuningLibraryEntry &entry = tuningLibraryEntries_.at(i);
+        combo->addItem(QStringLiteral("%1 — %2").arg(entry.name, formatNoteNames(entry.notes)), i);
+        QString itemTip = QStringLiteral("%1\nnotes: %2\nmidi_notes: %3")
+                              .arg(entry.name, formatNoteNames(entry.notes), formatMidiNotes(entry.notes));
+        if (entry.hasOpenTuning) {
+            itemTip += QStringLiteral("\nopen_tuning: %1").arg(entry.openTuning);
+        }
+        combo->setItemData(i, itemTip, Qt::ToolTipRole);
+        if (!wanted.isEmpty() && entry.name.compare(wanted, Qt::CaseInsensitive) == 0) selected = i;
+    }
+    if (tuningLibraryEntries_.isEmpty()) {
+        combo->addItem(QStringLiteral("(no tunings in library)"), -1);
+        combo->setEnabled(false);
+        ui->tuningApplyButton->setEnabled(false);
+    } else {
+        combo->setEnabled(true);
+        ui->tuningApplyButton->setEnabled(true);
+        combo->setCurrentIndex(selected >= 0 ? selected : 0);
+    }
+}
+
+void MainWindow::applySelectedTuning() {
+    QComboBox *combo = ui->tuningLibraryCombo;
+    if (!combo || combo->currentIndex() < 0) return;
+    bool ok = false;
+    const int entryIndex = combo->itemData(combo->currentIndex()).toInt(&ok);
+    if (!ok || entryIndex < 0 || entryIndex >= tuningLibraryEntries_.size()) return;
+    const TuningLibraryEntry entry = tuningLibraryEntries_.at(entryIndex);
+    if (entry.notes.size() != 6) return;
+
+    bool outside = false;
+    for (int i = 0; i < 6; ++i) {
+        if (!isOfficialTuningNote(i, entry.notes.at(i))) {
+            outside = true;
+            break;
+        }
+    }
+    if (outside && !ui->extendedTuningCheck->isChecked()) {
+        const QSignalBlocker blocker(ui->extendedTuningCheck);
+        ui->extendedTuningCheck->setChecked(true);
+    }
+
+    applying_ = true;
+    for (int i = 0; i < tuningSpins_.size() && i < 6; ++i) {
+        tuningNotes_[i] = std::clamp(entry.notes.at(i), 0, 127);
+        const QSignalBlocker blocker(tuningSpins_.at(i));
+        tuningSpins_.at(i)->setValue(tuningNotes_.at(i));
+    }
+    tuningShift_ = 0;
+    {
+        const QSignalBlocker blocker(tuningShiftSpin_);
+        tuningShiftSpin_->setValue(0);
+    }
+    applying_ = false;
+    updateTuningLabels();
+    if (entry.hasOpenTuning && entry.openTuning >= 0 && entry.openTuning <= 64) {
+        ui->openTuningValueSpin->setValue(entry.openTuning);
+        syncOpenTuningCombo(entry.openTuning);
+    }
+    sendTuning();
+    gtdbSuggestedName_.clear();
+    setStatus(QStringLiteral("Applied tuning \"%1\" from library").arg(entry.name));
+}
+
+void MainWindow::readGtdbLink() {
+    const GtdbLinkParse parsed = parseGtdbLink(ui->gtdbLinkEdit->text());
+    if (!parsed.ok) {
+        setStatus(QStringLiteral("GTDB link error: %1").arg(parsed.error), true);
+        QMessageBox::warning(this, QStringLiteral("GTDB link"), parsed.error);
+        return;
+    }
+    const int stringCount = parsed.pitchClasses.size();
+    if (stringCount < 6) {
+        const QString message =
+            QStringLiteral("GTDB link \"%1\" has %2 strings; the YRG-1000 requires 6.")
+                .arg(parsed.slug)
+                .arg(stringCount);
+        setStatus(QStringLiteral("GTDB link error: %1").arg(message), true);
+        QMessageBox::warning(this, QStringLiteral("GTDB link"), message);
+        return;
+    }
+
+    QVector<int> selectedPitchClasses = parsed.pitchClasses;
+    QString detail = QStringLiteral("6 strings");
+    QString suggestedName = QStringLiteral("GTDB %1").arg(parsed.slug);
+    if (stringCount > 6) {
+        if (!chooseGtdbStrings(parsed, selectedPitchClasses, detail)) {
+            setStatus(QStringLiteral("GTDB link cancelled"));
+            return;
+        }
+        suggestedName = QStringLiteral("GTDB %1 (%2)").arg(parsed.slug, detail);
+    }
+    const QVector<int> notes = assignGuitarOctaves(selectedPitchClasses);
+    if (notes.size() != 6) {
+        const QString message = QStringLiteral("Could not choose MIDI octaves for GTDB link \"%1\"").arg(parsed.slug);
+        setStatus(QStringLiteral("GTDB link error: %1").arg(message), true);
+        QMessageBox::warning(this, QStringLiteral("GTDB link"), message);
+        return;
+    }
+    QString statusText = QStringLiteral("Loaded GTDB \"%1\" (%2): %3 (%4)")
+                             .arg(parsed.slug, detail, formatNoteNames(notes), formatMidiNotes(notes));
+    if (parsed.ignoredVariation) {
+        statusText += QStringLiteral(" — ?variation ignored, octaves auto-selected");
+    }
+    applyGtdbNotes(notes, statusText, suggestedName);
+}
+
+bool MainWindow::chooseGtdbStrings(const GtdbLinkParse &parsed,
+                                   QVector<int> &selectedPitchClasses,
+                                   QString &selectionLabel) {
+    const int count = parsed.pitchClasses.size();
+    QDialog dialog(this);
+    dialog.setWindowTitle(QStringLiteral("GTDB: choose 6 strings"));
+    dialog.setMinimumWidth(420);
+    auto *root = new QVBoxLayout(&dialog);
+    auto *info = new QLabel(
+        QStringLiteral("GTDB link \"%1\" has %2 strings. Choose the 6 strings to use on the "
+                       "YRG-1000, from low string to high string:")
+            .arg(parsed.slug)
+            .arg(count),
+        &dialog);
+    info->setWordWrap(true);
+    root->addWidget(info);
+
+    auto *form = new QFormLayout;
+    QVector<QComboBox *> combos;
+    for (int i = 0; i < 6; ++i) {
+        auto *combo = new QComboBox(&dialog);
+        for (int j = 0; j < count; ++j) {
+            QString suffix;
+            if (j == 0) suffix = QStringLiteral(" (lowest)");
+            else if (j == count - 1) suffix = QStringLiteral(" (highest)");
+            combo->addItem(QStringLiteral("%1: %2%3").arg(j + 1).arg(parsed.noteNames.at(j), suffix), j);
+        }
+        combo->setCurrentIndex(count - 6 + i);
+        QString role;
+        if (i == 0) role = QStringLiteral(" (low)");
+        else if (i == 5) role = QStringLiteral(" (high)");
+        form->addRow(QStringLiteral("YRG string %1%2").arg(i + 1).arg(role), combo);
+        combos.append(combo);
+    }
+    root->addLayout(form);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    if (QPushButton *okButton = buttons->button(QDialogButtonBox::Ok)) {
+        okButton->setText(QStringLiteral("Use strings"));
+    }
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    root->addWidget(buttons);
+
+    while (dialog.exec() == QDialog::Accepted) {
+        QVector<int> indices;
+        for (QComboBox *combo : combos) indices.append(combo->currentData().toInt());
+        bool ordered = true;
+        for (int i = 1; i < indices.size(); ++i) {
+            if (indices.at(i) <= indices.at(i - 1)) {
+                ordered = false;
+                break;
+            }
+        }
+        if (!ordered) {
+            QMessageBox::warning(&dialog, QStringLiteral("GTDB strings"),
+                                 QStringLiteral("Choose six different strings in ascending order, from low to high."));
+            continue;
+        }
+        selectedPitchClasses.clear();
+        QStringList parts;
+        for (int index : indices) {
+            selectedPitchClasses.append(parsed.pitchClasses.at(index));
+            parts.append(QString::number(index + 1));
+        }
+        bool contiguous = true;
+        for (int i = 1; i < indices.size(); ++i) {
+            if (indices.at(i) != indices.at(i - 1) + 1) {
+                contiguous = false;
+                break;
+            }
+        }
+        if (contiguous) {
+            selectionLabel = QStringLiteral("strings %1-%2").arg(indices.first() + 1).arg(indices.last() + 1);
+        } else {
+            selectionLabel = QStringLiteral("strings %1").arg(parts.join(QStringLiteral(",")));
+        }
+        return true;
+    }
+    return false;
+}
+
+void MainWindow::applyGtdbNotes(const QVector<int> &notes, const QString &statusText,
+                                const QString &suggestedName) {
+    if (notes.size() != 6) return;
+    bool outside = false;
+    for (int i = 0; i < 6; ++i) {
+        if (!isOfficialTuningNote(i, notes.at(i))) {
+            outside = true;
+            break;
+        }
+    }
+    if (outside && !ui->extendedTuningCheck->isChecked()) {
+        const QSignalBlocker blocker(ui->extendedTuningCheck);
+        ui->extendedTuningCheck->setChecked(true);
+    }
+    applying_ = true;
+    for (int i = 0; i < tuningSpins_.size() && i < 6; ++i) {
+        tuningNotes_[i] = std::clamp(notes.at(i), 0, 127);
+        const QSignalBlocker blocker(tuningSpins_.at(i));
+        tuningSpins_.at(i)->setValue(tuningNotes_.at(i));
+    }
+    tuningShift_ = 0;
+    {
+        const QSignalBlocker blocker(tuningShiftSpin_);
+        tuningShiftSpin_->setValue(0);
+    }
+    applying_ = false;
+    updateTuningLabels();
+    sendTuning();
+    gtdbSuggestedName_ = suggestedName;
+    setStatus(statusText);
+}
+
+void MainWindow::saveCurrentTuning() {
+    const QString path = tuningLibraryPath();
+    QString suggested = gtdbSuggestedName_;
+    if (suggested.isEmpty() && ui->tuningLibraryCombo && ui->tuningLibraryCombo->currentIndex() >= 0) {
+        const int idx = ui->tuningLibraryCombo->itemData(ui->tuningLibraryCombo->currentIndex()).toInt();
+        if (idx >= 0 && idx < tuningLibraryEntries_.size()) suggested = tuningLibraryEntries_.at(idx).name;
+    }
+    bool ok = false;
+    const QString name = QInputDialog::getText(this,
+                                               QStringLiteral("Save Tuning"),
+                                               QStringLiteral("Tuning name:"),
+                                               QLineEdit::Normal,
+                                               suggested,
+                                               &ok)
+                             .trimmed();
+    if (!ok || name.isEmpty()) return;
+    QString error;
+    if (!isValidTuningSectionName(name, error)) {
+        QMessageBox::warning(this, QStringLiteral("Tuning Library"), error);
+        return;
+    }
+    bool exists = false;
+    for (const TuningLibraryEntry &entry : tuningLibraryEntries_) {
+        if (entry.name.compare(name, Qt::CaseInsensitive) == 0) {
+            exists = true;
+            break;
+        }
+    }
+    if (exists) {
+        const auto reply = QMessageBox::question(
+            this, QStringLiteral("Save Tuning"),
+            QStringLiteral("Tuning \"%1\" already exists. Overwrite it?").arg(name));
+        if (reply != QMessageBox::Yes) return;
+    }
+    QVector<int> notes;
+    for (int note : tuningNotes_) notes.append(note);
+    if (!saveTuningEntry(path, name, notes, error)) {
+        QMessageBox::warning(this, QStringLiteral("Tuning Library"), error);
+        return;
+    }
+    tuningConflictChoices_.remove(name.toLower());
+    reloadTuningLibrary(false);
+    refreshTuningLibraryCombo(name);
+    gtdbSuggestedName_.clear();
+    setStatus(QStringLiteral("Saved tuning \"%1\" to %2").arg(name, path));
+}
+
+void MainWindow::normalizeTuningLibraryFile() {
+    const QString path = tuningLibraryPath();
+    reloadTuningLibrary(true);
+    QString error;
+    if (!normalizeTuningLibrary(path, tuningConflictChoices_, error)) {
+        QMessageBox::warning(this, QStringLiteral("Tuning Library"), error);
+        setStatus(QStringLiteral("Tuning library normalize error: %1").arg(error), true);
+        return;
+    }
+    tuningConflictChoices_.clear();
+    reloadTuningLibrary(false);
+    setStatus(QStringLiteral("Tuning library normalized: %1").arg(path));
+}
+
 void MainWindow::writeScalar(const QString &key, const QVariant &value) {
     QMetaObject::invokeMethod(device_, "writeScalar", Qt::QueuedConnection,
                               Q_ARG(QString, key), Q_ARG(QVariant, value));
@@ -255,6 +822,35 @@ void MainWindow::updateTuningLabels() {
         const int note = ((tuningNotes_.at(i) % 12) + 12) % 12;
         tuningLabels_.at(i)->setText(QString::fromLatin1(names[note]));
     }
+    updateTuningRangeHints();
+}
+
+void MainWindow::updateTuningRangeHints() {
+    int outsideCount = 0;
+    for (int i = 0; i < tuningSpins_.size() && i < tuningNotes_.size(); ++i) {
+        const bool outOfRange = !isOfficialTuningNote(i, tuningNotes_.at(i));
+        if (outOfRange) ++outsideCount;
+        SpinBox *spin = tuningSpins_.at(i);
+        if (spin->property("outOfRange").toBool() != outOfRange) {
+            spin->setProperty("outOfRange", outOfRange);
+            spin->style()->unpolish(spin);
+            spin->style()->polish(spin);
+            spin->update();
+        }
+    }
+    if (!ui->tuningWarningLabel) return;
+    if (outsideCount > 0) {
+        QString text = QStringLiteral("Extended tuning: %1 string(s) outside official ±12 semitone range")
+                           .arg(outsideCount);
+        if (!ui->extendedTuningCheck->isChecked()) {
+            text += QStringLiteral(" — enable Extended Custom Tuning to edit them");
+        }
+        ui->tuningWarningLabel->setText(text);
+        ui->tuningWarningLabel->setVisible(true);
+    } else {
+        ui->tuningWarningLabel->clear();
+        ui->tuningWarningLabel->setVisible(false);
+    }
 }
 
 void MainWindow::updateVelocityCaption(const QString &key, int value) {
@@ -286,6 +882,15 @@ void MainWindow::sendTuning() {
 void MainWindow::onTuningNoteChanged(int index, int value) {
     if (applying_) return;
     if (index < 0 || index >= tuningNotes_.size()) return;
+    if (!ui->extendedTuningCheck->isChecked() && !isOfficialTuningNote(index, value)) {
+        if (index < tuningSpins_.size()) {
+            QSignalBlocker blocker(tuningSpins_.at(index));
+            tuningSpins_.at(index)->setValue(tuningNotes_.at(index));
+        }
+        updateTuningRangeHints();
+        setStatus(QStringLiteral("Outside official ±12 semitone range — enable Extended Custom Tuning"), true);
+        return;
+    }
     tuningNotes_[index] = value;
     updateTuningLabels();
     sendTuning();
@@ -294,6 +899,23 @@ void MainWindow::onTuningNoteChanged(int index, int value) {
 void MainWindow::onTuningShiftChanged(int nextShift) {
     if (applying_) return;
     const int delta = nextShift - tuningShift_;
+    if (!ui->extendedTuningCheck->isChecked()) {
+        bool allowed = true;
+        for (int i = 0; i < tuningNotes_.size() && i < 6; ++i) {
+            const int candidate = std::clamp(tuningNotes_.at(i) + delta, 0, 127);
+            if (!isOfficialTuningNote(i, candidate)) {
+                allowed = false;
+                break;
+            }
+        }
+        if (!allowed) {
+            QSignalBlocker blocker(tuningShiftSpin_);
+            tuningShiftSpin_->setValue(tuningShift_);
+            setStatus(QStringLiteral("Shift would leave the official ±12 semitone range — enable Extended Custom Tuning"),
+                      true);
+            return;
+        }
+    }
     tuningShift_ = nextShift;
     for (int i = 0; i < tuningSpins_.size(); ++i) {
         tuningNotes_[i] = std::clamp(tuningNotes_.at(i) + delta, 0, 127);
@@ -392,7 +1014,7 @@ void MainWindow::onPresetSelected(bool ok, const QString &error) {
 }
 
 void MainWindow::onSaved(bool ok, const QString &error) {
-    if (ok) setStatus(QStringLiteral("Preset applied"));
+    if (ok) setStatus(QStringLiteral("Preset saved to guitar"));
     else setStatus(QStringLiteral("Save error: %1").arg(error), true);
 }
 
@@ -615,13 +1237,13 @@ void MainWindow::onParametersApplied(bool ok, const QString &error, int appliedC
 void MainWindow::confirmSave() {
     QMessageBox box(this);
     box.setWindowTitle(QStringLiteral("Save preset?"));
-    box.setText(QStringLiteral("This overwrites the selected preset in RAM. Consider Save State to save this single preset to a file (not a full backup)."));
+    box.setText(QStringLiteral("This saves the selected preset to the guitar's flash memory and overwrites it. Consider Save State to save this single preset to a file (not a full backup)."));
     box.setIcon(QMessageBox::Question);
     auto *save = box.addButton(QStringLiteral("Save"), QMessageBox::AcceptRole);
     box.addButton(QStringLiteral("Cancel"), QMessageBox::RejectRole);
     box.exec();
     if (box.clickedButton() != save) return;
-    setStatus(QStringLiteral("Saving preset…"));
+    setStatus(QStringLiteral("Saving preset to guitar…"));
     QMetaObject::invokeMethod(device_, "savePreset", Qt::QueuedConnection);
 }
 

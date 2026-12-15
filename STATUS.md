@@ -28,14 +28,16 @@ Date: 2026-12-12. Everything that has been built is in this repository and commi
    Open Tuning (`05:00`); see `yrg-control/docs/panel-live.md`.
 2. **Unidentified addresses**: after session 5 the Preset block was resolved —
    `01:00`/`01:01` = Guitar (flag/value), `02:00`/`02:01` = Synth,
-   `05:01` = Open Tuning (value), `08:00`/`08:01` = You Rock
+   `05:01` = Open Tuning number (0–64 from the manual; shown in the dropdown),
+   `08:00`/`08:01` = You Rock
    (display = raw + 1); `03:05` — MIDI Channel, `07:00` — Slide mode.
    `0A:01`/`0A:02` — **vector fields (6 values per string) without UI output**:
    only written via sub-indices, scalar writes corrupt them.
    `0A:05` and `00:03` — do not accept writes (read-only/service).
 3. **Preset storage**: Save Preset = writing changed fields + `00 10`
    (RAM only). Flash is committed by **panic** — All Notes Off (`7B`) +
-   Reset All Controllers (`79`) on 16 channels; the panel sends it on QUIT.
+   Reset All Controllers (`79`) on 16 channels; the original panel sends it on
+   QUIT, and the Qt panel now sends it on Save Preset after `00 10`.
    Verified: `06:02 = 61` (97) survived power-off after panic
    (`yrg-control/docs/sweep5.md`). Frame `02 02` does not exist.
 4. **Ranges and value encoding**: Transpose = raw − 64, accepts
@@ -52,7 +54,10 @@ Date: 2026-12-12. Everything that has been built is in this repository and commi
    (CoreMIDI) use bundled RtMidi, and `.github/workflows/build.yml` builds
    Windows `.zip`, macOS `.dmg`, updatable Linux AppImage + `.zsync`, Linux
    `.tar.gz` and an Arch package. The old FigCraft/GrapesJS/pywebview UI files
-   were removed.
+   were removed. The panel includes **Extended Custom Tuning** (opt-in out-of-range
+   notes with warning) and **Tuning Library** (`tunings.ini`: `midi_notes`,
+   `notes`, optional `open_tuning`, conflict prompt and Normalize; the same file
+   is read by the NRGZ-JSFX bridge with `--tuning NAME`).
 6. **Binary usbmon** (`1u`): implemented but not verified on a live kernel,
    the working path is text `1t`.
 7. **Preset backup**: capture all 99 to a file and learn to upload them

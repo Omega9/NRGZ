@@ -58,6 +58,53 @@ F0 00 01 67 7B 05 20 01 01 <sub> <6 bytes of tuning> 00 00 00 00 00 00 <chk> F7
 
 `sub 00` — current tuning; the rest match the standard one.
 
+## Custom Tuning limits (`05:20 sub 00`)
+
+The YRG-1000 1.105 manual does not document Custom Tuning limits. The original
+`YRG_APP_PCPanel.exe` (tested under Wine on the real guitar) restricts each
+string to Standard E ±12 semitones:
+
+| String (low → high) | Standard | Official panel range |
+|---|---:|---:|
+| E | 40 | 28–52 |
+| A | 45 | 33–57 |
+| D | 50 | 38–62 |
+| G | 55 | 43–67 |
+| B | 59 | 47–71 |
+| E | 64 | 52–76 |
+
+Boundary values are accepted by the panel; one step outside is rejected.
+The restriction is in the panel UI only: direct SysEx writes
+`05 20 00 <6 notes> 00 00 F7` accepted `[53,58,63,68,72,77]`,
+`[64,69,74,79,83,88]`, `[127]*6` and `[0]*6`, and read back exactly as
+written. Flash was not written during these checks.
+
+## Open Tuning vs Custom Tuning (real guitar, RAM only)
+
+Checked on the real YRG-1000 with the Qt panel running; no `00 10`, panic
+or other flash commit was sent, and the original values were restored.
+
+Baseline: preset `97`, `05:00 = 1` (Open Tuning enabled), `05:01 = 31`
+(`0x1F`), `05:20 sub 00 = [40, 46, 51, 56, 60, 52]` (raw
+`28 2E 33 38 3C 34`), `05:20 sub 01 = [40, 45, 50, 55, 59, 64]`.
+
+| Action | Result |
+|---|---|
+| Write `05:01 = 39`, wait 1 s | `05:01` reads `39`; `05:20 sub 00` unchanged |
+| Write `05:01 = 7`, wait 1 s | `05:01` reads `7`; `05:20 sub 00` unchanged |
+| Restore `05:01 = 31` | `05:20 sub 00` unchanged |
+| Write `05:00 = 0`, then `1` | `05:01` and `05:20` unchanged |
+| Write `05:20 sub 00 = [40, 45, 50, 55, 59, 64]` | sub 00 reads back the new notes; `05:01` stays `31` |
+| Restore `05:20 sub 00 = [40, 46, 51, 56, 60, 52]` and other fields | final state matches baseline exactly |
+
+Conclusion: at the device protocol level `05:00` (enable alt tuning),
+`05:01` (currently selected tuning number) and `05:20 sub 00` (custom tuning
+notes) are independent. Toggling Open Tuning or changing `05:01` does **not**
+update Custom Tuning, and writing Custom Tuning does **not** update `05:01`.
+Any synchronization between them (for example loading a tuning from the
+manual list into the six Custom Tuning notes) must be done by the panel or
+another client explicitly, not expected from the device.
+
 ## Unknown addresses (read only)
 
 | Address | Value |

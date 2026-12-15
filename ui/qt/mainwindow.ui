@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>1040</width>
-    <height>665</height>
+    <height>750</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -27,8 +27,10 @@ QLabel[role=&quot;stringLetter&quot;] { color: #c8d6e2; font-size: 10px; }
 QLabel[role=&quot;channelList&quot;] { border: 1px solid #2a4053; border-radius: 4px; background: #0d1a24; color: #c8d6e2; font-family: &quot;DejaVu Sans Mono&quot;, &quot;Consolas&quot;, monospace; font-size: 10px; padding: 4px 7px; }
 QLabel[role=&quot;status&quot;] { color: #93a9ba; font-size: 11px; }
 QLabel[role=&quot;footerNote&quot;] { color: #93a9ba; font-size: 9px; }
+QLabel[role=&quot;warning&quot;] { color: #ffb86c; font-size: 10px; }
 QSpinBox { background: #07111a; color: #a9f56f; border: 1px solid #3a5872; border-radius: 3px; padding-left: 3px; padding-right: 0px; min-height: 22px; max-height: 22px; selection-background-color: #3b82f6; selection-color: #ffffff; }
 QSpinBox:focus { border-color: #3b82f6; }
+QSpinBox[outOfRange=&quot;true&quot;] { color: #ffb86c; border: 1px solid #d98b3a; }
 QSpinBox::up-button { subcontrol-origin: border; subcontrol-position: top right; width: 16px; border-left: 1px solid #2a4053; border-bottom: 1px solid #2a4053; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #22394e, stop:1 #14232f); border-top-right-radius: 3px; }
 QSpinBox::down-button { subcontrol-origin: border; subcontrol-position: bottom right; width: 16px; border-left: 1px solid #2a4053; background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #22394e, stop:1 #14232f); border-bottom-right-radius: 3px; }
 QSpinBox::up-button:hover, QSpinBox::down-button:hover { background: #2a4b65; }
@@ -812,6 +814,22 @@ QMessageBox QLabel { color: #e8f1f8; }</string>
                  </layout>
                 </item>
                </layout>
+              </item>
+              <item>
+               <widget class="QComboBox" name="openTuningCombo">
+                <property name="minimumSize">
+                 <size>
+                  <width>0</width>
+                  <height>24</height>
+                 </size>
+                </property>
+                <property name="toolTip">
+                 <string>Currently selected tuning (YRG-1000 manual list)</string>
+                </property>
+                <property name="maxVisibleItems">
+                 <number>20</number>
+                </property>
+               </widget>
               </item>
               <item>
                <layout class="QHBoxLayout" name="presetBottomLayout" stretch="1,1">
@@ -4090,6 +4108,35 @@ E: Ch. 1</string>
                </layout>
               </item>
               <item>
+               <widget class="QLabel" name="tuningWarningLabel">
+                <property name="visible">
+                 <bool>false</bool>
+                </property>
+                <property name="toolTip">
+                 <string>Official Custom Tuning range is ±12 semitones from Standard E for each string; values outside it are accepted by the device via SysEx but exceed the original panel range.</string>
+                </property>
+                <property name="text">
+                 <string/>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+                <property name="role" stdset="0">
+                 <string>warning</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QCheckBox" name="extendedTuningCheck">
+                <property name="toolTip">
+                 <string>Allow Custom Tuning values outside the official ±12 semitone range (device accepts 0–127 via SysEx; may behave unpredictably)</string>
+                </property>
+                <property name="text">
+                 <string>Extended Custom Tuning</string>
+                </property>
+               </widget>
+              </item>
+              <item>
                <widget class="QPushButton" name="resetButton">
                 <property name="sizePolicy">
                  <sizepolicy hsizetype="Maximum" vsizetype="Maximum">
@@ -4104,6 +4151,142 @@ E: Ch. 1</string>
                  <string>Reset</string>
                 </property>
                </widget>
+              </item>
+              <item>
+               <widget class="QLabel" name="tuningLibraryHead">
+                <property name="toolTip">
+                 <string>Tuning library file for named tunings ([Name], midi_notes, notes, optional open_tuning)</string>
+                </property>
+                <property name="text">
+                 <string>Tuning Library</string>
+                </property>
+                <property name="role" stdset="0">
+                 <string>subhead</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QComboBox" name="tuningLibraryCombo">
+                <property name="minimumSize">
+                 <size>
+                  <width>0</width>
+                  <height>24</height>
+                 </size>
+                </property>
+                <property name="toolTip">
+                 <string>Named tunings from the tuning library file</string>
+                </property>
+                <property name="maxVisibleItems">
+                 <number>20</number>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <layout class="QHBoxLayout" name="gtdbLinkLayout">
+                <property name="spacing">
+                 <number>6</number>
+                </property>
+                <property name="leftMargin">
+                 <number>0</number>
+                </property>
+                <property name="topMargin">
+                 <number>0</number>
+                </property>
+                <property name="rightMargin">
+                 <number>0</number>
+                </property>
+                <property name="bottomMargin">
+                 <number>0</number>
+                </property>
+                <item>
+                 <widget class="QLineEdit" name="gtdbLinkEdit">
+                  <property name="minimumSize">
+                   <size>
+                    <width>0</width>
+                    <height>24</height>
+                   </size>
+                  </property>
+                  <property name="toolTip">
+                   <string>Paste a GTDB tuning page link, e.g. https://gtdb.org/dadgad, and press Enter or Read link</string>
+                  </property>
+                  <property name="placeholderText">
+                   <string>Paste GTDB link (gtdb.org/...)</string>
+                  </property>
+                  <property name="clearButtonEnabled">
+                   <bool>true</bool>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="gtdbReadButton">
+                  <property name="toolTip">
+                   <string>Read tuning notes from the GTDB link</string>
+                  </property>
+                  <property name="text">
+                   <string>Read link</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
+              </item>
+              <item>
+               <layout class="QHBoxLayout" name="tuningLibraryButtonsLayout">
+                <property name="spacing">
+                 <number>6</number>
+                </property>
+                <property name="leftMargin">
+                 <number>0</number>
+                </property>
+                <property name="topMargin">
+                 <number>0</number>
+                </property>
+                <property name="rightMargin">
+                 <number>0</number>
+                </property>
+                <property name="bottomMargin">
+                 <number>0</number>
+                </property>
+                <item>
+                 <widget class="QPushButton" name="tuningApplyButton">
+                  <property name="toolTip">
+                   <string>Load the selected tuning into Custom Tuning and send it to the device</string>
+                  </property>
+                  <property name="text">
+                   <string>Apply</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="tuningSaveButton">
+                  <property name="toolTip">
+                   <string>Save the current six Custom Tuning notes as a named tuning in tunings.ini</string>
+                  </property>
+                  <property name="text">
+                   <string>Save current…</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="tuningReloadButton">
+                  <property name="toolTip">
+                   <string>Reload tunings.ini from disk</string>
+                  </property>
+                  <property name="text">
+                   <string>Reload</string>
+                  </property>
+                 </widget>
+                </item>
+                <item>
+                 <widget class="QPushButton" name="tuningNormalizeButton">
+                  <property name="toolTip">
+                   <string>Fill missing notes/midi_notes lines and apply resolved conflicts in tunings.ini</string>
+                  </property>
+                  <property name="text">
+                   <string>Normalize</string>
+                  </property>
+                 </widget>
+                </item>
+               </layout>
               </item>
               <item>
                <spacer name="spacer_40">

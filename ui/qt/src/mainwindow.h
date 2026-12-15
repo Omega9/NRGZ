@@ -6,6 +6,7 @@
 #include <QVariantList>
 
 #include "device.h"
+#include "tuninglibrary.h"
 
 class QCheckBox;
 class QLabel;
@@ -48,11 +49,24 @@ private:
     void bindSpin(const QString &key, SpinBox *spin);
     void bindCheck(const QString &key, QCheckBox *check);
     void bindRadio(const QString &key, QRadioButton *radio);
+    void populateOpenTuningList();
+    void syncOpenTuningCombo(int number);
+    void reloadTuningLibrary(bool interactive = false);
+    void refreshTuningLibraryCombo(const QString &selectName = QString());
+    void applySelectedTuning();
+    void readGtdbLink();
+    bool chooseGtdbStrings(const GtdbLinkParse &parsed, QVector<int> &selectedPitchClasses,
+                           QString &selectionLabel);
+    void applyGtdbNotes(const QVector<int> &notes, const QString &statusText,
+                        const QString &suggestedName);
+    void saveCurrentTuning();
+    void normalizeTuningLibraryFile();
     void writeScalar(const QString &key, const QVariant &value);
     void refresh();
     void setStatus(const QString &text, bool error = false);
     void updateChannelList(int channel);
     void updateTuningLabels();
+    void updateTuningRangeHints();
     void updateVelocityCaption(const QString &key, int value);
     void updateWhammyLimit();
     void sendTuning();
@@ -91,4 +105,8 @@ private:
     bool deviceReady_ = false;
     QVector<int> tuningNotes_;
     int tuningShift_ = 0;
+    QVector<TuningLibraryEntry> tuningLibraryEntries_;
+    QHash<QString, QVector<int>> tuningConflictChoices_;
+    QStringList tuningLibraryWarnings_;
+    QString gtdbSuggestedName_;
 };
