@@ -25,13 +25,13 @@ QString configDir() {
 #if defined(Q_OS_WIN)
     QString base = qEnvironmentVariable("APPDATA");
     if (base.isEmpty()) base = QDir::homePath() + QStringLiteral("/AppData/Roaming");
-    return base + QStringLiteral("/omega9/nrgz");
+    return base + QStringLiteral("/Omega9/NRGZ");
 #elif defined(Q_OS_MACOS)
-    return QDir::homePath() + QStringLiteral("/Library/Application Support/omega9/nrgz");
+    return QDir::homePath() + QStringLiteral("/Library/Application Support/Omega9/NRGZ");
 #else
     QString base = qEnvironmentVariable("XDG_CONFIG_HOME");
     if (base.isEmpty()) base = QDir::homePath() + QStringLiteral("/.config");
-    return base + QStringLiteral("/omega9/nrgz");
+    return base + QStringLiteral("/Omega9/NRGZ");
 #endif
 }
 
@@ -327,13 +327,13 @@ QString nrgzConfigDir() {
 #if defined(Q_OS_WIN)
     QString base = qEnvironmentVariable("APPDATA");
     if (base.isEmpty()) base = QDir::homePath() + QStringLiteral("/AppData/Roaming");
-    return base + QStringLiteral("/omega9/nrgz");
+    return base + QStringLiteral("/Omega9/NRGZ");
 #elif defined(Q_OS_MACOS)
-    return QDir::homePath() + QStringLiteral("/Library/Application Support/omega9/nrgz");
+    return QDir::homePath() + QStringLiteral("/Library/Application Support/Omega9/NRGZ");
 #else
     QString base = qEnvironmentVariable("XDG_CONFIG_HOME");
     if (base.isEmpty()) base = QDir::homePath() + QStringLiteral("/.config");
-    return base + QStringLiteral("/omega9/nrgz");
+    return base + QStringLiteral("/Omega9/NRGZ");
 #endif
 }
 

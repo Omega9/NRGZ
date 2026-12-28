@@ -7,11 +7,7 @@ application, so I made this. It seems to have worked out. Thanks to GigaChat
 Reason for this, because I'm not a coder. Use it at your own risk — please keep
 that in mind.
 
-> A working repository for the You Rock Guitar YRG-1000 Gen 1: USB/MIDI
-> diagnostics, the recovered configuration protocol, and tools that replace the
-> vendor `YRG_App` panel (under Wine). Unlike the original application, it
-> removes the note limit and provides more convenient tuning management, GTDB
-> link support, and a preset list.
+> A working repository for the You Rock Guitar YRG-1000 Gen 1: USB/MIDI diagnostics, the recovered configuration protocol, and tools that replace the vendor `YRG_App` panel. Unlike the original application, it removes the note limit and provides more convenient tuning management, GTDB link support, and a preset list.
 
 ![Nobody Rocks Guitar Zero panel](screenshot.webp)
 

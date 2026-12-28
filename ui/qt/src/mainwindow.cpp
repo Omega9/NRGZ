@@ -143,33 +143,41 @@ bool isOfficialTuningNote(int stringIndex, int note) {
            note <= kStandardTuningNotes[stringIndex] + kOfficialTuningRange;
 }
 
-QString reaperDataDirPath() {
-    QByteArray env = qgetenv("REAPER_RESOURCE_PATH");
-    QString resource;
-    if (!env.isEmpty()) {
-        resource = QString::fromLocal8Bit(env);
-    } else {
+QString reaperResourceDirPath() {
+    const QByteArray env = qgetenv("REAPER_RESOURCE_PATH");
+    if (!env.isEmpty()) return QString::fromLocal8Bit(env);
 #if defined(Q_OS_WIN)
-        QString base = qEnvironmentVariable("APPDATA");
-        if (base.isEmpty()) base = QDir::homePath() + QStringLiteral("/AppData/Roaming");
-        resource = QDir(base).filePath(QStringLiteral("REAPER"));
+    QString base = qEnvironmentVariable("APPDATA");
+    if (base.isEmpty()) base = QDir::homePath() + QStringLiteral("/AppData/Roaming");
+    return QDir(base).filePath(QStringLiteral("REAPER"));
 #elif defined(Q_OS_MACOS) || defined(Q_OS_DARWIN)
-        resource = QDir(QDir::homePath())
-                       .filePath(QStringLiteral("Library/Application Support/REAPER"));
+    return QDir(QDir::homePath())
+        .filePath(QStringLiteral("Library/Application Support/REAPER"));
 #else
-        const QString xdg = qEnvironmentVariable("XDG_CONFIG_HOME");
-        const QString base = xdg.isEmpty() ? QDir::homePath() + QStringLiteral("/.config") : xdg;
-        resource = QDir(base).filePath(QStringLiteral("REAPER"));
+    const QString xdg = qEnvironmentVariable("XDG_CONFIG_HOME");
+    const QString base = xdg.isEmpty() ? QDir::homePath() + QStringLiteral("/.config") : xdg;
+    return QDir(base).filePath(QStringLiteral("REAPER"));
 #endif
-    }
-    return QDir(resource).filePath(QStringLiteral("Data"));
+}
+
+// The REAPER export is an optional integration: if REAPER is not installed
+// (no resource directory and no explicit REAPER_RESOURCE_PATH), NRGZ must not
+// create REAPER directories or files at all.
+bool reaperExportEnabled() {
+    if (!qEnvironmentVariableIsEmpty("REAPER_RESOURCE_PATH")) return true;
+    return QDir(reaperResourceDirPath()).exists();
+}
+
+QString reaperDataDirPath() {
+    return QDir(reaperResourceDirPath()).filePath(QStringLiteral("Data/Omega9"));
 }
 
 // Writes the effective instrument base tuning and MIDI channel mode for the
-// REAPER JSFX panel into <REAPER>/Data/nrgz-base.txt (and the pointer file
+// REAPER JSFX panel into <REAPER>/Data/Omega9/nrgz-base.txt (and the pointer file
 // naming it). No background process is needed: the file is refreshed whenever
 // this application reads the device or changes a tuning-related setting.
 void writeReaperStateFile(const QVector<int> &base, int channel) {
+    if (!reaperExportEnabled()) return;
     const QString dataDir = reaperDataDirPath();
     if (!QDir().mkpath(dataDir)) return;
     const QString statePath = QDir(dataDir).filePath(QStringLiteral("nrgz-base.txt"));
@@ -196,6 +204,7 @@ void writeReaperStateFile(const QVector<int> &base, int channel) {
 // Exports the shared tuning library (tunings.ini) in the flat form read by
 // the REAPER JSFX preset selector: alternating lines (name, six MIDI notes).
 void writeReaperTuningsLibrary(const QVector<TuningLibraryEntry> &entries) {
+    if (!reaperExportEnabled()) return;
     const QString dataDir = reaperDataDirPath();
     if (!QDir().mkpath(dataDir)) return;
     QStringList lines;

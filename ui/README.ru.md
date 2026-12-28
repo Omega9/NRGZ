@@ -33,8 +33,8 @@ ALSA-бэкенд RtMidi вместо нативного ALSA-транспорт
 кроссплатформенного пути).
 
 Версия приложения задаётся в одном месте — `project(nobody-rocks-guitar-zero VERSION
-0.4.1 ...)` в `ui/qt/CMakeLists.txt` — и показывается в заголовке окна как
-`Nobody Rocks Guitar Zero v0.4.1`. Для нового релиза достаточно поднять эту
+0.4.2 ...)` в `ui/qt/CMakeLists.txt` — и показывается в заголовке окна как
+`Nobody Rocks Guitar Zero v0.4.2`. Для нового релиза достаточно поднять эту
 строку.
 
 На Linux бинарник динамически линкуется с системными Qt6 Widgets/Gui/Core и
@@ -116,7 +116,7 @@ stdout и выходят без открытия окна:
   `--nrgz-binary FILE` принимаются и игнорируются.
 
 Пути определяются так же, как в Python-мосте: конфиг —
-`$NRGZ_CONFIG` / `$NRGZ_CONFIG_DIR` / конфиг-каталог платформы + `/omega9/nrgz/config`
+`$NRGZ_CONFIG` / `$NRGZ_CONFIG_DIR` / конфиг-каталог платформы + `/Omega9/NRGZ/config`
 (ключи `state_file`, `reaper_data_dir`, `interval`, `device_match`,
 `nrgz_port`); state-файл — `--state` → `$NRGZ_STATE` → `state_file` из
 конфига → временный каталог (`$XDG_RUNTIME_DIR/nrgz-base.txt` на Linux, если
@@ -206,7 +206,7 @@ cmake --build ui/qt/build -j 2
   значения в диапазоне 0–127.
 - **Tuning Library** (под Custom Tuning): именованные строи из `tunings.ini`
   (путь: `$NRGZ_TUNINGS` → `$NRGZ_CONFIG_DIR/tunings.ini` →
-  конфиг-каталог платформы `omega9/nrgz/tunings.ini`). Формат: секции `[Имя]`,
+  конфиг-каталог платформы `Omega9/NRGZ/tunings.ini`). Формат: секции `[Имя]`,
   `midi_notes = 0..127` (шесть значений), `notes = ноты` (`C4 = 60`,
   принимаются диезы/бемоли и MIDI-числа), опционально `open_tuning = 0..64`.
   Если задана только одна строка, вторая достраивается в памяти; недостающее
@@ -250,9 +250,9 @@ cmake --build ui/qt/build -j 2
   параметры доступны в подсказке. **Get All Presets…** после
   предупреждения о долгой операции последовательно читает все 99 пресетов,
   обновляет строки списка и автоматически сохраняет их в `presets.json` в
-  каталоге настроек (`~/.config/omega9/nrgz/presets.json` на Linux,
-  `%APPDATA%\omega9\nrgz\presets.json` на Windows,
-  `~/Library/Application Support/omega9/nrgz/presets.json` на macOS;
+  каталоге настроек (`~/.config/Omega9/NRGZ/presets.json` на Linux,
+  `%APPDATA%\Omega9\NRGZ\presets.json` на Windows,
+  `~/Library/Application Support/Omega9/NRGZ/presets.json` на macOS;
   `$NRGZ_CONFIG_DIR` переопределяет каталог). Диалога выбора файла нет. При
   следующем запуске панель загружает этот кэш и показывает сохранённые строки
   списка, пока пользователь снова не нажмёт **Get All Presets…**. В гитару

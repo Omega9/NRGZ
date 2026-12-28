@@ -33,8 +33,8 @@ backend instead of the native ALSA transport (useful for testing the
 cross-platform path).
 
 The application version is defined in one place — `project(nobody-rocks-guitar-zero VERSION
-0.4.1 ...)` in `ui/qt/CMakeLists.txt` — and is shown in the window title as
-`Nobody Rocks Guitar Zero v0.4.1`. Bump that single line when releasing a new
+0.4.2 ...)` in `ui/qt/CMakeLists.txt` — and is shown in the window title as
+`Nobody Rocks Guitar Zero v0.4.2`. Bump that single line when releasing a new
 version.
 
 On Linux the binary links dynamically against system Qt6 Widgets/Gui/Core and
@@ -114,7 +114,7 @@ stdout and exit without opening a window:
   bridge); `--nrgz DIR` and `--nrgz-binary FILE` are accepted and ignored.
 
 Path resolution matches the Python bridge: config defaults to
-`$NRGZ_CONFIG` / `$NRGZ_CONFIG_DIR` / platform config dir + `/omega9/nrgz/config`
+`$NRGZ_CONFIG` / `$NRGZ_CONFIG_DIR` / platform config dir + `/Omega9/NRGZ/config`
 (keys `state_file`, `reaper_data_dir`, `interval`, `device_match`,
 `nrgz_port`); state file is `--state` → `$NRGZ_STATE` → config `state_file` →
 temp dir (`$XDG_RUNTIME_DIR/nrgz-base.txt` on Linux when set, otherwise the
@@ -200,7 +200,7 @@ Form notes:
   enabling it allows editing and sending values up to 0–127.
 - **Tuning Library** (under Custom Tuning): named tunings from `tunings.ini`
   (path: `$NRGZ_TUNINGS` → `$NRGZ_CONFIG_DIR/tunings.ini` → platform config
-  dir `omega9/nrgz/tunings.ini`). Format: `[Name]` sections, `midi_notes = 0..127`
+  dir `Omega9/NRGZ/tunings.ini`). Format: `[Name]` sections, `midi_notes = 0..127`
   (six values), `notes = note names` (`C4 = 60`, sharps/flats and MIDI
   numbers accepted), optional `open_tuning = 0..64`. If only one line is
   present, the other is completed in memory; missing/invalid lines are
@@ -244,9 +244,9 @@ Form notes:
   all available parameters. **Get All Presets…** warns that this is a
   long operation, reads all 99 presets one by one, updates the list rows and
   saves them automatically to `presets.json` in the settings directory
-  (`~/.config/omega9/nrgz/presets.json` on Linux,
-  `%APPDATA%\omega9\nrgz\presets.json` on Windows,
-  `~/Library/Application Support/omega9/nrgz/presets.json` on macOS;
+  (`~/.config/Omega9/NRGZ/presets.json` on Linux,
+  `%APPDATA%\Omega9\NRGZ\presets.json` on Windows,
+  `~/Library/Application Support/Omega9/NRGZ/presets.json` on macOS;
   `$NRGZ_CONFIG_DIR` overrides the directory). There is no file dialog. On the
   next launch the panel loads this cache and shows the saved preset rows until
   **Get All Presets…** is run again. Nothing is written to the guitar, and the
